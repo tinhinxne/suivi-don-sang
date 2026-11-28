@@ -1,37 +1,37 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import layout from '../../components/layout/Layout.module.css'
 import styles from '../../components/ui/DataPanel.module.css'
 import CreateRoleModal from './CreateRoleModal'
-
-const initialRoles = [
-  {
-    code: 'ADMIN',
-    actions: ['Créer les comptes du personnel', 'Attribuer/retirer les rôles', 'Gérer les accès', 'Consulter le journal d\'audit et l\'historique des dons (lecture seule)'],
-    full: true,
-  },
- 
-  {
-    code: 'MEDECIN',
-    actions: ['Consulter le stock (groupes et statuts uniquement)', 'Créer et suivre et annuler ses demandes'],
-    full: false,
-  },
-  {
-    code: 'AGENT_CENTRE',
-    actions: ['Gérer donneurs et dons, analyses, stock, demandes et distributions'],
-    full: false,
-  },
-]
+import { roleDisplay } from './roleLabels'
+import { api } from '../../services/api'
 
 export default function RolesPage() {
-  const [roles, setRoles] = useState(initialRoles)
+  const [roles, setRoles] = useState([])
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
 
-  function handleCreate(role) {
-    // TODO : appeler services/api.js
-    setRoles((list) => [...list, role])
-    setOpen(false)
+  const load = () =>
+    api('/roles')
+      .then((rows) => {
+        setRoles(rows.map((r) => ({ ...r, label: roleDisplay(r.code) })))
+        setError('')
+      })
+      .catch((e) => setError(e.message))
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  async function handleCreate({ code, actions, full }) {
+    try {
+      await api('/roles', { method: 'POST', body: { code, actions, full } })
+      setOpen(false)
+      await load()
+    } catch (e) {
+      alert(e.message)
+    }
   }
 
   return (
@@ -47,6 +47,8 @@ export default function RolesPage() {
             </div>
           </div>
 
+          {error && <p className={styles.muted}>{error}</p>}
+
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -59,7 +61,7 @@ export default function RolesPage() {
               <tbody>
                 {roles.map((r) => (
                   <tr key={r.code}>
-                    <td className={styles.name}>{r.code}</td>
+                    <td className={styles.name}>{r.label}</td>
                     <td className={styles.muted}>{r.actions.join(' · ')}</td>
                     <td>
                       <span className={`${styles.badge} ${r.full ? styles.full : styles.limited}`}>
@@ -83,7 +85,7 @@ export default function RolesPage() {
 
       {open && (
         <CreateRoleModal
-          existingCodes={roles.map((r) => r.code)}
+          existingCodes={roles.map((r) => r.label)}
           onClose={() => setOpen(false)}
           onCreate={handleCreate}
         />

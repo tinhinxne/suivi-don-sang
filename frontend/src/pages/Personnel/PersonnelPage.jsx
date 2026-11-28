@@ -5,10 +5,11 @@ import layout from '../../components/layout/Layout.module.css'
 import styles from '../../components/ui/DataPanel.module.css'
 import CreateAccountModal from './CreateAccountModal'
 import { api } from '../../services/api'
+import { roleDisplay } from '../Roles/roleLabels'
 
 const ROLE_LABELS = {
-  MEDECIN: 'Médecin',
-  AGENT_CENTRE: 'Agent du centre',
+  medecin: 'Médecin',
+  agent_centre: 'Agent du centre',
 }
 
 function initials(name) {
@@ -24,7 +25,7 @@ const toPerson = (u) => ({
   id: u.id,
   name: u.nom,
   email: u.email,
-  role: u.role.toUpperCase(),
+  role: u.role,
   active: u.statut === 'actif',
   lastLogin: u.derniere_connexion || 'Jamais connecté',
 })
@@ -35,6 +36,7 @@ export default function PersonnelPage() {
   const [error, setError] = useState('')
   const [open, setOpen] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const [roles, setRoles] = useState([])
 
   useEffect(() => {
     api('/auth/utilisateurs')
@@ -45,6 +47,18 @@ export default function PersonnelPage() {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
   }, [refresh])
+
+  useEffect(() => {
+    api('/roles')
+      .then((rows) =>
+        setRoles(
+          rows
+            .filter((r) => r.code !== 'administrateur')
+            .map((r) => ({ value: r.code, label: roleDisplay(r.code) }))
+        )
+      )
+      .catch(() => {})
+  }, [])
 
   async function handleCreate({ name, email, password, role }) {
     try {
@@ -111,7 +125,7 @@ export default function PersonnelPage() {
                         </div>
                       </div>
                     </td>
-                    <td className={styles.muted}>{ROLE_LABELS[p.role]}</td>
+                    <td className={styles.muted}>{ROLE_LABELS[p.role] || roleDisplay(p.role)}</td>
                     <td>
                       <span className={`${styles.badge} ${p.active ? styles.on : styles.off}`}>
                         {p.active ? 'Actif' : 'Désactivé'}
@@ -138,7 +152,7 @@ export default function PersonnelPage() {
       </div>
 
       {open && (
-        <CreateAccountModal onClose={() => setOpen(false)} onCreate={handleCreate} />
+        <CreateAccountModal roles={roles} onClose={() => setOpen(false)} onCreate={handleCreate} />
       )}
     </>
   )

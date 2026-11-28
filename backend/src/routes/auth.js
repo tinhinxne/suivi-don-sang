@@ -23,7 +23,12 @@ router.post('/login',
 router.post('/utilisateurs', authenticate, requireRole('administrateur'),
   body('nom').notEmpty(), body('email').isEmail(), body('password').isLength({ min: 8 }),
   body('role').customSanitizer((v) => (typeof v === 'string' ? v.toLowerCase() : v))
-    .isIn(['administrateur', 'agent_centre', 'medecin']),
+    .custom(async (v) => {
+      if (v === 'administrateur') throw new Error('Rôle non autorisé');
+      const [rows] = await db.query('SELECT 1 FROM roles WHERE code = ?', [v]);
+      if (!rows.length) throw new Error('Rôle inconnu');
+      return true;
+    }),
   body('hopital_id').optional({ nullable: true }).isInt(),
   validate,
   async (req, res) => {

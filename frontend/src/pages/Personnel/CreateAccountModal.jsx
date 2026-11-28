@@ -6,12 +6,12 @@ import styles from '../../components/ui/Modal.module.css'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function CreateAccountModal({ onClose, onCreate }) {
+export default function CreateAccountModal({ roles, onClose, onCreate }) {
   const [form, setForm] = useState({
     name: '',
     email: '',
     password: 'Qatra@2026',
-    role: 'MEDECIN',
+    role: 'medecin',
   })
   const [errors, setErrors] = useState({})
 
@@ -63,8 +63,9 @@ export default function CreateAccountModal({ onClose, onCreate }) {
         <div className="field">
           <label className="field__label" htmlFor="role">Rôle</label>
           <select id="role" className="field__input" value={form.role} onChange={set('role')}>
-            <option value="MEDECIN">MEDECIN</option>
-            <option value="AGENT_CENTRE">AGENT_CENTRE</option>
+            {roles.map((r) => (
+              <option key={r.value} value={r.value}>{r.label}</option>
+            ))}
           </select>
         </div>
 
