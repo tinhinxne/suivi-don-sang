@@ -28,6 +28,8 @@ app.use('/api/dons', require('./routes/dons'));
 app.use('/api/poches', require('./routes/poches'));
 app.use('/api/demandes', require('./routes/demandes'));
 app.use('/api/distributions', require('./routes/distributions'));
+app.use('/api/stats', require('./routes/stats')); 
+app.use('/api/roles', require('./routes/roles'));   // ← AJOUTER
 
 app.use((req, res) => res.status(404).json({ error: 'Route introuvable' }));
 app.use((err, _req, res, _next) => {
