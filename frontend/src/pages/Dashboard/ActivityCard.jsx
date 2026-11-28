@@ -9,7 +9,7 @@ export default function ActivityCard({ items }) {
       <div className={styles.cardHead}>
         <div>
           <h2 className={styles.cardTitle}>Activité récente</h2>
-          <p className={styles.cardSub}>Dernières actions sur les comptes</p>
+          <p className={styles.cardSub}>Dernières connexions des comptes</p>
         </div>
         <a href="#" className={styles.seeAll}>Tout voir</a>
       </div>
@@ -18,7 +18,7 @@ export default function ActivityCard({ items }) {
         {items.map((a) => {
           const Icon = icons[a.icon]
           return (
-            <li key={a.title} className={styles.item}>
+            <li key={`${a.title}-${a.time}`} className={styles.item}>
               <span className={`${styles.itemIcon} ${styles[a.tone]}`}>
                 <Icon size={13} strokeWidth={2} />
               </span>
