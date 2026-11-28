@@ -3,8 +3,8 @@ import { Calendar, Check, X, TriangleAlert } from 'lucide-react'
 import Modal from '../../components/ui/Modal'
 import ModalFooter from '../../components/ui/ModalFooter'
 import BloodTag from '../../components/ui/BloodTag'
-import { stockCounts } from './mockData'
 import styles from './RequestModal.module.css'
+
 
 const URGENCY_LABEL = {
   critical: 'Critique',
@@ -12,7 +12,7 @@ const URGENCY_LABEL = {
   normal: 'Normale',
 }
 
-export default function RequestModal({ request, onClose, onSave }) {
+export default function RequestModal({ request, stockCounts = {}, onClose, onSave }) {
   const [decision, setDecision] = useState(null) // 'accepted' | 'rejected'
   const [note, setNote] = useState('')
 
@@ -33,7 +33,7 @@ export default function RequestModal({ request, onClose, onSave }) {
       onClose={onClose}
       icon={Calendar}
       title="Détail de la demande"
-      subtitle={request.id}
+      subtitle={request.ref}
     >
       <dl className={styles.details}>
         <div>
