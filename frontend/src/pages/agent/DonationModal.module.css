@@ -52,3 +52,42 @@ select.input {
   color: var(--ink);
   pointer-events: none;
 }
+.donorRow {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.donorRow .selectWrap {
+  flex: 1;
+}
+
+.newDonor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--burgundy-600);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.newDonor:hover {
+  border-color: var(--burgundy-600);
+}
+
+.readonly {
+  background: var(--field);
+  cursor: default;
+}
+
+.error {
+  font-size: 10px;
+  color: var(--red-ink);
+}
