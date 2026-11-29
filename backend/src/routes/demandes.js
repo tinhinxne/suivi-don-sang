@@ -9,9 +9,13 @@ router.use(authenticate);
 
 // Médecin : ses demandes ; agent/admin : toutes (critiques en premier)
 router.get('/', async (req, res) => {
-  const base = `SELECT d.*, u.nom AS medecin, h.nom AS hopital
+    const base = `SELECT d.*, u.nom AS medecin, h.nom AS hopital,
+                  (SELECT COUNT(*) FROM poches p JOIN distributions x ON x.id = p.distribution_id
+                   WHERE x.demande_id = d.id) AS nb_distribuees
                 FROM demandes d JOIN utilisateurs u ON u.id = d.medecin_id
                 JOIN hopitaux h ON h.id = d.hopital_id`;
+
+              
   const order = `ORDER BY FIELD(d.urgence,'critique','urgente','normale'), d.date_demande DESC`;
   const [rows] = req.user.role === 'medecin'
     ? await db.query(`${base} WHERE d.medecin_id = ? ${order}`, [req.user.id])

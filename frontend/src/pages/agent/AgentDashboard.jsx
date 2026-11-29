@@ -6,6 +6,8 @@ import StatCard from '../../components/ui/StatCard'
 import { api } from '../../services/api'
 import styles from './AgentDashboard.module.css'
 
+// Stock cible par groupe : sert d'échelle aux barres
+const CIBLE = 20
 export default function AgentDashboard() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -43,8 +45,10 @@ export default function AgentDashboard() {
       value: data.demandes_en_attente,
     },
   ]
-  const stocks = data.stock_par_groupe.map((s) => ({ group: s.groupe_sanguin, count: s.nb }))
-  const max = Math.max(...stocks.map((s) => s.count), 1)
+
+    const stocks = data.stock_par_groupe.map((s) => ({ group: s.groupe_sanguin, count: s.nb }))
+  // Échelle fixe : 1 poche ne remplit pas toute la barre, 0 poche = barre vide
+  const echelle = Math.max(...stocks.map((s) => s.count), CIBLE)
 
   return (
     <>
@@ -60,7 +64,10 @@ export default function AgentDashboard() {
         <section className={styles.stock}>
           <div className={styles.stockHead}>
             <h2 className={styles.stockTitle}>Stocks par groupe</h2>
-            <p className={styles.stockSub}>Poches actuellement disponibles</p>
+            {/* <p className={styles.stockSub}>Poches actuellement disponibles</p> */}
+                        <p className={styles.stockSub}>
+              Poches actuellement disponibles · échelle : {CIBLE} poches
+            </p>
           </div>
 
           <ul className={styles.list}>
@@ -70,7 +77,8 @@ export default function AgentDashboard() {
                 <div className={styles.track}>
                   <div
                     className={styles.fill}
-                    style={{ width: `${Math.max((count / max) * 100, 3)}%` }}
+                    // style={{ width: `${Math.max((count / max) * 100, 3)}%` }}
+                      style={{ width: count === 0 ? '0%' : `${Math.max((count / echelle) * 100, 3)}%` }}
                   />
                 </div>
                 <span className={styles.count}>{count}</span>

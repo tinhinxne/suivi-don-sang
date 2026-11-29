@@ -7,8 +7,12 @@ export default function AnalysisModal({ poche, onClose, onSave }) {
   const [result, setResult] = useState(null) // 'accepted' | 'rejected'
   const [note, setNote] = useState('')
 
+  // Un rejet doit toujours être motivé
+  const needsMotif = result === 'rejected'
+  const canSave = Boolean(result) && (!needsMotif || note.trim() !== '')
+
   const handleSave = () => {
-    if (!result) return
+    if (!canSave) return
     onSave({ id: poche.id, result, note: note.trim() })
   }
 
@@ -44,13 +48,14 @@ export default function AnalysisModal({ poche, onClose, onSave }) {
       </div>
 
       <label className={styles.label} htmlFor="analysis-note">
-        Remarque facultative
+        {needsMotif ? 'Motif du rejet (obligatoire)' : 'Remarque facultative'}
       </label>
       <textarea
         id="analysis-note"
         className={styles.textarea}
         rows={3}
         value={note}
+        placeholder={needsMotif ? 'Pourquoi cette poche est-elle rejetée ?' : ''}
         onChange={(e) => setNote(e.target.value)}
       />
 
@@ -62,7 +67,7 @@ export default function AnalysisModal({ poche, onClose, onSave }) {
           type="button"
           className={styles.save}
           onClick={handleSave}
-          disabled={!result}
+          disabled={!canSave}
         >
           Enregistrer
         </button>

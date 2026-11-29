@@ -1,49 +1,99 @@
 import { useState } from 'react'
-import { Search, Check, Copy, ShieldCheck, ShieldAlert, X } from 'lucide-react'
+import { Search, Check, X, Copy, ShieldCheck, ShieldAlert } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import Button from '../../components/ui/Button'
-import { traceRecords } from './mockData'
+import { api } from '../../services/api'
 import styles from './AgentTraceability.module.css'
 
-const STATUS_LABEL = {
-  available: 'Disponible',
-  reserved: 'Réservée',
-  distributed: 'Distribuée',
+const pad = (n) => String(n).padStart(4, '0')
+
+const STATUT_LABEL = {
+  enregistre: 'Enregistrée',
+  en_analyse: 'En analyse',
+  valide: 'Validée',
+  rejete: 'Rejetée',
+  stocke: 'Disponible',
+  reserve: 'Réservée',
+  distribue: 'Distribuée',
+}
+
+// Une étape de l'historique, selon le statut atteint
+const ETAPE_LABEL = {
+  enregistre: 'Collecte',
+  en_analyse: 'Analyse démarrée',
+  valide: "Résultat d'analyse : conforme",
+  rejete: "Résultat d'analyse : non conforme",
+  stocke: 'Entrée en stock',
+  reserve: 'Réservée pour une demande',
+  distribue: 'Distribution',
 }
 
 // 0x71b4e9...8f2c
-const shortHash = (hash) => `${hash.slice(0, 8)}...${hash.slice(-4)}`
+const shortHash = (h) => (h ? `${h.slice(0, 8)}...${h.slice(-4)}` : '—')
+const shortAddr = (a) => `${a.slice(0, 6)}...${a.slice(-4)}`
+const dateHeure = (sec) =>
+  new Date(sec * 1000).toLocaleString('fr-FR', {
+    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
 
-// Index de l'étape modifiée dans l'exemple « Voir un exemple modifié »
-const TAMPERED_INDEX = 2
+// Réponse de GET /poches/:id/blockchain -> objet utilisé par la page
+function versRecord(r) {
+  return {
+    id: `POCHE-${String(r.date_collecte).slice(0, 4)}-${pad(r.id_poche)}`,
+    group: r.groupe_sanguin,
+    statut: r.statut_base,
+    events: (r.blockchain.etapes || []).map((e) => ({
+     type: ETAPE_LABEL[e.statut],
+      rejected: e.statut === 'rejete',
+     agent: e.agent || 'Agent du centre',
+      detail: e.detail,
+      address: shortAddr(e.acteur),
+      date: dateHeure(e.date),
+      hash: e.hash,
+      block: e.bloc,
+    })),
+    warnings: r.avertissements,
+  }
+}
 
 export default function AgentTraceability() {
-  const [query, setQuery] = useState('POCHE-2026-0005')
-  const [record, setRecord] = useState(traceRecords['POCHE-2026-0005'])
+  const [query, setQuery] = useState('')
+  const [record, setRecord] = useState(null)
   const [notFound, setNotFound] = useState(false)
-  const [tampered, setTampered] = useState(false)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const [integrity, setIntegrity] = useState(null) // null | 'ok' | 'broken'
   const [copied, setCopied] = useState(null)
-const [showTech, setShowTech] = useState(false)
+  const [showTech, setShowTech] = useState(false)
 
-  const handleSearch = (e) => {
+  const handleSearch = async (e) => {
     e.preventDefault()
-    // À remplacer par l'appel API
-    const found = traceRecords[query.trim().toUpperCase()]
-    setRecord(found ?? null)
-    setNotFound(!found)
-    setTampered(false)
+    setRecord(null)
+    setNotFound(false)
+    setError('')
     setIntegrity(null)
+
+    // « POCHE-2026-0055 » ou simplement « 55 » -> 55
+    const num = Number(query.trim().split('-').pop())
+    if (!Number.isInteger(num) || num < 1) {
+      setNotFound(true)
+      return
+    }
+
+    setLoading(true)
+    try {
+      setRecord(versRecord(await api(`/poches/${num}/blockchain`)))
+    } catch (err) {
+      if (err.message === 'Poche introuvable') setNotFound(true)
+      else setError(err.message)
+    } finally {
+      setLoading(false)
+    }
   }
 
+  // La comparaison base / blockchain est faite par le backend
   const handleVerify = () => {
-    // À remplacer par la vraie comparaison des empreintes (API / blockchain)
-    setIntegrity(tampered ? 'broken' : 'ok')
-  }
-
-  const handleExample = () => {
-    setTampered(true)
-    setIntegrity(null)
+    setIntegrity(record.warnings.length ? 'broken' : 'ok')
   }
 
   const handleCopy = async (hash) => {
@@ -55,8 +105,6 @@ const [showTech, setShowTech] = useState(false)
       // Presse-papiers indisponible : on ignore
     }
   }
-
-  const brokenIndex = integrity === 'broken' ? TAMPERED_INDEX : -1
 
   return (
     <>
@@ -80,7 +128,7 @@ const [showTech, setShowTech] = useState(false)
               className={styles.searchInput}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="POCHE-2026-0000"
+                           placeholder="N° de poche (ex. 60 ou POCHE-2026-0060)"
               aria-label="Référence de la poche"
             />
             <Button type="submit" className={styles.searchBtn}>
@@ -89,9 +137,19 @@ const [showTech, setShowTech] = useState(false)
           </form>
         </section>
 
+        {loading && <div className={styles.notFound}>Recherche en cours…</div>}
+        {error && <div className={styles.notFound}>{error}</div>}
         {notFound && (
           <div className={styles.notFound}>
             Aucune poche trouvée pour « {query.trim()} ».
+          </div>
+        )}
+
+        {record && record.warnings.length > 0 && (
+          <div className={styles.notFound}>
+            {record.warnings.map((w) => (
+              <div key={w}>⚠ {w}</div>
+            ))}
           </div>
         )}
 
@@ -99,59 +157,78 @@ const [showTech, setShowTech] = useState(false)
           <div className={styles.grid}>
             {/* Historique */}
             <section className={styles.card}>
-            
               <div className={styles.recordHead}>
-  <div>
-    <h2 className={styles.recordId}>{record.id}</h2>
-    <p className={styles.recordSub}>
-      Groupe {record.group} · {STATUS_LABEL[record.status]}
-    </p>
-  </div>
-  <button
-    type="button"
-    className={styles.techToggle}
-    onClick={() => setShowTech((v) => !v)}
-    aria-pressed={showTech}
-  >
-    {showTech ? 'Masquer les détails techniques' : 'Détails techniques'}
-  </button>
-</div>
+                <div>
+                  <h2 className={styles.recordId}>{record.id}</h2>
+                  <p className={styles.recordSub}>
+                    Groupe {record.group} · {STATUT_LABEL[record.statut]}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.techToggle}
+                  onClick={() => setShowTech((v) => !v)}
+                  aria-pressed={showTech}
+                >
+                  {showTech ? 'Masquer les détails techniques' : 'Détails techniques'}
+                </button>
+              </div>
+
+              {record.events.length === 0 && (
+                <p className={styles.recordSub}>
+                  Aucun historique disponible sur la blockchain pour cette poche.
+                </p>
+              )}
 
               <ol className={styles.timeline}>
-                {record.events.map((ev, i) => {
-                  const broken = i === brokenIndex
-                  return (
-                    <li key={ev.hash} className={styles.step}>
-                      <span className={`${styles.dot} ${broken ? styles.dotBroken : ''}`}>
-                        {broken ? (
-                          <X size={13} strokeWidth={2.4} />
-                        ) : (
-                          <Check size={13} strokeWidth={2.4} />
-                        )}
-                      </span>
-                      <div className={styles.stepBody}>
-                        <div className={styles.stepTitle}>{ev.type}</div>
-                        <div className={styles.stepMeta}>
-                          {ev.actor} · {ev.date}
-                        </div>
-                       
-                        {showTech && (
-  <div className={styles.hashRow}>
-    <code className={styles.hash}>{shortHash(ev.hash)}</code>
-    <button
-      type="button"
-      className={styles.copy}
-      onClick={() => handleCopy(ev.hash)}
-      aria-label="Copier l'empreinte"
-    >
-      {copied === ev.hash ? <Check size={12} /> : <Copy size={12} />}
-    </button>
-  </div>
-)}
+                {record.events.map((ev, i) => (
+                  <li key={`${i}-${ev.hash}`} className={styles.step}>
+                  
+                    <span className={`${styles.dot} ${ev.rejected ? styles.dotBroken : ''}`}>
+                      {ev.rejected ? (
+                        <X size={13} strokeWidth={2.4} />
+                      ) : (
+                        <Check size={13} strokeWidth={2.4} />
+                      )}
+                    </span>
+                    
+                    <div className={styles.stepBody}>
+                     <div className={styles.stepTitle}>{ev.type}</div>
+                      <div className={styles.stepMeta}>
+                        {ev.agent} · {ev.date}
                       </div>
-                    </li>
-                  )
-                })}
+                      {ev.detail && <div className={styles.stepMeta}>{ev.detail}</div>}
+
+                      {showTech && (
+                        <>
+                          <div className={styles.hashRow}>
+                            <span className={styles.stepMeta}>Compte blockchain :</span>
+                            <code className={styles.hash}>{ev.address}</code>
+                          </div>
+                          {ev.hash && (
+                            <div className={styles.hashRow}>
+                              <span className={styles.stepMeta}>Transaction :</span>
+                              <code className={styles.hash}>{shortHash(ev.hash)}</code>
+                              <button
+                                type="button"
+                                className={styles.copy}
+                                onClick={() => handleCopy(ev.hash)}
+                                aria-label="Copier l'empreinte"
+                              >
+                                {copied === ev.hash ? <Check size={12} /> : <Copy size={12} />}
+                              </button>
+                            </div>
+                          )}
+                          {ev.block !== null && (
+                            <div className={styles.hashRow}>
+                              <span className={styles.stepMeta}>Bloc n° {ev.block}</span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </li>
+                ))}
               </ol>
             </section>
 
@@ -171,7 +248,7 @@ const [showTech, setShowTech] = useState(false)
 
               <h3 className={styles.integrityTitle}>Intégrité du registre</h3>
               <p className={styles.integritySub}>
-                Comparez les empreintes pour détecter toute modification.
+                Compare la base de données avec la blockchain pour détecter toute modification.
               </p>
 
               <button type="button" className={styles.verify} onClick={handleVerify}>
@@ -180,18 +257,14 @@ const [showTech, setShowTech] = useState(false)
 
               {integrity === 'ok' && (
                 <p className={`${styles.result} ${styles.resultOk}`}>
-                  Toutes les empreintes concordent.
+                  La base et la blockchain concordent.
                 </p>
               )}
               {integrity === 'broken' && (
                 <p className={`${styles.result} ${styles.resultBroken}`}>
-                  Modification détectée à l'étape « {record.events[TAMPERED_INDEX].type} ».
+                  Incohérence détectée : voir l'avertissement au-dessus de l'historique.
                 </p>
               )}
-
-              <button type="button" className={styles.example} onClick={handleExample}>
-                Voir un exemple modifié
-              </button>
 
               <div className={styles.note}>
                 <ShieldCheck size={12} className={styles.noteIcon} />

@@ -22,7 +22,7 @@ router.get('/:id', async (req, res) => {
 router.post('/',
   body('nom').notEmpty(), body('prenom').notEmpty(),
   body('date_naissance').isISO8601(), body('sexe').isIn(['M', 'F']),
-  body('groupe_sanguin').isIn(GROUPES), body('telephone').optional().isString(),
+  body('groupe_sanguin').isIn(GROUPES),  body('telephone').optional({ values: 'falsy' }).isString(),
   validate,
   async (req, res) => {
     const { nom, prenom, date_naissance, sexe, telephone, groupe_sanguin } = req.body;

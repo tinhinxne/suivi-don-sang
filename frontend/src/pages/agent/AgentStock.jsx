@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import BloodTag from '../../components/ui/BloodTag'
+import { formatDate } from './formatDate'
+import { api } from '../../services/api'
 import styles from './AgentStock.module.css'
-import { stockCounts, stockPoches, stockPending } from './mockData'
+
 // En dessous de ce nombre, la carte passe en bordeaux (stock bas)
 const LOW_STOCK = 5
+
+const GROUPES = ['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-']
 
 const STATUS = {
   available: { label: 'Disponible', className: styles.available },
@@ -13,25 +17,71 @@ const STATUS = {
   distributed: { label: 'Distribuée', className: styles.distributed },
 }
 
+// Statut de la base -> statut utilisé par l'interface
+const STATUT_UI = { stocke: 'available', reserve: 'reserved', distribue: 'distributed' }
 
+const pad = (n) => String(n).padStart(4, '0')
+
+// Ligne renvoyée par GET /poches -> objet utilisé par la page
+function versPoche(r) {
+  const jour = String(r.date_collecte).slice(0, 10)
+  return {
+    id: `POCHE-${jour.slice(0, 4)}-${pad(r.id_poche)}`,
+    pocheId: r.id_poche,
+    group: r.groupe_sanguin,
+    date: formatDate(jour),
+    status: STATUT_UI[r.statut],
+  }
+}
 
 export default function AgentStock() {
-  const [counts, setCounts] = useState(stockCounts)
-  const [poches, setPoches] = useState(stockPoches)
-  const [pending, setPending] = useState(stockPending)
+  const [counts, setCounts] = useState({})
+  const [poches, setPoches] = useState([])
+  const [pending, setPending] = useState([]) // poches validées, pas encore en stock
   const [filter, setFilter] = useState('all')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [reload, setReload] = useState(0) // +1 = recharger la page
 
-  const handleAddToStock = () => {
-    // À remplacer par l'appel API
-    setPoches((prev) => [...pending, ...prev])
-    setCounts((prev) => {
-      const next = { ...prev }
-      pending.forEach((p) => {
-        next[p.group] += 1
+  useEffect(() => {
+    Promise.all([
+      api('/poches/stock'),
+      api('/poches?statut=stocke,reserve,distribue'),
+      api('/poches?statut=valide'),
+    ])
+      .then(([stock, liste, valides]) => {
+        const c = Object.fromEntries(GROUPES.map((g) => [g, 0]))
+        stock.forEach((s) => { c[s.groupe_sanguin] = Number(s.nb_poches) })
+        setCounts(c)
+        setPoches(liste.map(versPoche))
+        setPending(valides.map(versPoche))
+        setLoadError('')
       })
-      return next
-    })
-    setPending([])
+      .catch((e) => setLoadError(e.message))
+      .finally(() => setLoading(false))
+  }, [reload])
+
+  // Met en stock toutes les poches validées (base + blockchain), une par une
+  const handleAddToStock = async () => {
+    setActionError('')
+    setAdding(true)
+    let echecs = 0
+    let message = ''
+    for (const p of pending) {
+      try {
+        await api(`/poches/${p.pocheId}/stocker`, { method: 'PATCH' })
+      } catch (e) {
+        echecs += 1
+        message = message || e.message
+      }
+    }
+    if (echecs > 0) {
+      setActionError(`${echecs} poche(s) n'ont pas pu être ajoutées : ${message}`)
+    }
+    setAdding(false)
+    setReload((n) => n + 1)
   }
 
   const visible =
@@ -45,6 +95,9 @@ export default function AgentStock() {
       />
 
       <div className={styles.content}>
+        {loading && <div className={styles.empty}>Chargement…</div>}
+        {loadError && <div className={styles.empty}>{loadError}</div>}
+
         <div className={styles.cards}>
           {Object.entries(counts).map(([group, count]) => (
             <div
@@ -62,6 +115,8 @@ export default function AgentStock() {
           ))}
         </div>
 
+        {actionError && <div className={styles.empty}>{actionError}</div>}
+
         {pending.length > 0 && (
           <div className={styles.banner}>
             <Check size={15} strokeWidth={2} className={styles.bannerIcon} />
@@ -71,8 +126,12 @@ export default function AgentStock() {
               </div>
               <div className={styles.bannerSub}>Analyse terminée.</div>
             </div>
-            <button className={styles.bannerBtn} onClick={handleAddToStock}>
-              Ajouter au stock
+            <button
+              className={styles.bannerBtn}
+              onClick={handleAddToStock}
+              disabled={adding}
+            >
+              {adding ? 'Ajout en cours…' : 'Ajouter au stock'}
             </button>
           </div>
         )}
@@ -109,7 +168,7 @@ export default function AgentStock() {
           )}
 
           {visible.map((p) => (
-            <div key={p.id} className={styles.row}>
+            <div key={p.pocheId} className={styles.row}>
               <span className={styles.id}>{p.id}</span>
               <span>
                 <BloodTag group={p.group} />

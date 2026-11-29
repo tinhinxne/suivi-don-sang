@@ -85,19 +85,24 @@ CREATE TABLE distributions (
 ) ENGINE=InnoDB;
 
 -- Poche (Don 1 --- 1..* Poche ; Distribution 1 --- 1..* Poche)
--- Statuts alignés sur le contrat : Enregistre, EnAnalyse, Valide, Rejete, Stocke, Distribue
--- L'identifiant de la poche (id_poche) est l'identifiant envoyé au contrat.
+-- Statuts alignés sur le contrat : Enregistre, EnAnalyse, Valide, Rejete, Stocke, Reserve, Distribue
+-- chain_id = numéro de la poche sur la blockchain (donné par le contrat à l'enregistrement).
 CREATE TABLE poches (
   id_poche         INT AUTO_INCREMENT PRIMARY KEY,
+  chain_id         INT NULL UNIQUE,
+
   don_id           INT NOT NULL,
   distribution_id  INT NULL,
   groupe_sanguin   ENUM('A+','A-','B+','B-','AB+','AB-','O+','O-') NOT NULL,
-  statut           ENUM('enregistre','en_analyse','valide','rejete','stocke','distribue') NOT NULL DEFAULT 'enregistre',
+  statut           ENUM('enregistre','en_analyse','valide','rejete','stocke','reserve','distribue') NOT NULL DEFAULT 'enregistre',
   tx_hash          VARCHAR(66) NULL,
   tx_hash_stockage VARCHAR(66) NULL,
   CONSTRAINT fk_poche_don  FOREIGN KEY (don_id) REFERENCES dons(id_don),
   CONSTRAINT fk_poche_dist FOREIGN KEY (distribution_id) REFERENCES distributions(id)
 ) ENGINE=InnoDB;
+
+
+
 
 -- Analyse (Poche 1 --- 0..* Analyse ; Agent centre effectue Analyse)
 CREATE TABLE analyses (

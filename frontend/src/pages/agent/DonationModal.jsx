@@ -18,6 +18,8 @@ export default function DonationModal({ onClose, onSave }) {
   const [date, setDate] = useState(isoLocal()) // par défaut : aujourd'hui
   const [place, setPlace] = useState(places[0])
   const [newDonor, setNewDonor] = useState(null) // null = fermé, sinon { nom }
+  const [saving, setSaving] = useState(false)      // ← AJOUTÉE
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     api('/donneurs')
@@ -38,15 +40,15 @@ export default function DonationModal({ onClose, onSave }) {
     setNewDonor(null)
   }
 
-  const handleSave = () => {
-    onSave({
-      donneurId: donor.id,
-      donorCode: String(donor.id),
-      donor: `${donor.nom} ${donor.prenom}`,
-      group: donor.groupe_sanguin,
-      date,
-      place,
-    })
+    const handleSave = async () => {
+    setSaving(true)
+    setSaveError('')
+    try {
+      await onSave({ donneurId: donor.id, date, place })
+    } catch (e) {
+      setSaveError(e.message)
+      setSaving(false)
+    }
   }
 
   return (
@@ -123,10 +125,12 @@ export default function DonationModal({ onClose, onSave }) {
           </div>
         </div>
 
+                {saveError && <span className={styles.error}>{saveError}</span>}
+
         <ModalFooter
           onCancel={onClose}
           onConfirm={handleSave}
-          confirmDisabled={!!dateError || !donor}
+          confirmDisabled={!!dateError || !donor|| saving}
         />
       </Modal>
 

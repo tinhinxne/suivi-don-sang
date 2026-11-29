@@ -66,7 +66,8 @@
 
 .track {
   flex: 1;
-  height: 5px;
+  /* height: 5px; */
+   height: 8px;
   background: var(--rose-100);
   border-radius: 999px;
   overflow: hidden;
@@ -79,7 +80,8 @@
 }
 
 .count {
-  width: 14px;
+  /* width: 14px; */
+  width: 24px;
   font-size: 10px;
   font-weight: 600;
   text-align: right;
