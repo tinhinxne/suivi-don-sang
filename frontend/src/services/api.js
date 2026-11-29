@@ -36,3 +36,7 @@ export async function api(chemin, options = {}) {
   if (!res.ok) throw new Error(data?.error || data?.errors?.[0]?.msg || 'Erreur serveur')
   return data
 }
+export function saveUser(user) {
+  const store = localStorage.getItem('user') ? localStorage : sessionStorage
+  store.setItem('user', JSON.stringify(user))
+}

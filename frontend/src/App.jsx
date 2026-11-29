@@ -1,7 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import LoginPage from './pages/Login/LoginPage'
 import DashboardLayout from './components/layout/DashboardLayout'
-import PageHeader from './components/layout/PageHeader'
 import { adminNav, doctorNav, agentNav } from './components/layout/navConfig'
 import { getToken, getUser } from './services/api'
 import AgentDashboard from './pages/agent/AgentDashboard'
@@ -20,10 +19,7 @@ import AgentDistribution from './pages/agent/AgentDistribution'
 import AgentTraceability from './pages/agent/AgentTraceability'
 import AgentDonations from './pages/agent/AgentDonations'
 import AgentDonationDetail from './pages/agent/AgentDonationDetail'
-
-function Soon({ title }) {
-  return <PageHeader title={title} subtitle="Cette page arrive bientôt" />
-}
+import ParametresPage from './pages/Parametres/ParametresPage'
 
 const ROLES = {
   administrateur: 'Administrateur',
@@ -54,7 +50,7 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/personnel" element={<PersonnelPage />} />
         <Route path="/roles" element={<RolesPage />} />
-        <Route path="/parametres" element={<Soon title="Paramètres" />} />
+        <Route path="/parametres" element={<ParametresPage />} />
       </Route>
 
       {/* Médecin */}

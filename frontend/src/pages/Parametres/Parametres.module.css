@@ -1,0 +1,55 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: 24px;
+}
+
+.title {
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  color: var(--burgundy-800);
+  margin: 0 0 4px;
+}
+
+.sub {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 20px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form button {
+  align-self: flex-start;
+}
+
+.ok,
+.ko {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.ok {
+  background: var(--green-bg);
+  color: var(--green-ink);
+}
+
+.ko {
+  background: var(--red-bg);
+  color: var(--red-ink);
+}

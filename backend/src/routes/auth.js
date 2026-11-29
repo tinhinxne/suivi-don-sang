@@ -62,6 +62,50 @@ router.patch('/utilisateurs/:id/statut', authenticate, requireRole('administrate
     if (!r.affectedRows) return res.status(404).json({ error: 'Utilisateur introuvable' });
     res.json({ ok: true });
   });
-  
+  // Modifier ses propres informations (nom, email) : tout utilisateur connecté
+router.patch('/me', authenticate,
+  body('nom').trim().notEmpty().withMessage('Le nom est obligatoire')
+    .isLength({ max: 100 }).withMessage('Nom trop long'),
+  body('email').trim().isEmail().withMessage('Email invalide')
+    .isLength({ max: 150 }).withMessage('Email trop long'),
+  validate,
+  async (req, res) => {
+    const { nom, email } = req.body;
+    try {
+      await db.query('UPDATE utilisateurs SET nom = ?, email = ? WHERE id = ?',
+        [nom, email, req.user.id]);
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY')
+        return res.status(409).json({ error: 'Cet email est déjà utilisé' });
+      throw e;
+    }
+    const [rows] = await db.query(
+      'SELECT id, nom, email, role, hopital_id FROM utilisateurs WHERE id = ?', [req.user.id]);
+    res.json(rows[0]);
+  });
+
+// Changer son mot de passe (l'ancien est exigé)
+router.patch('/me/password', authenticate,
+  body('ancien_password').notEmpty().withMessage('Ancien mot de passe requis'),
+  body('nouveau_password').isLength({ min: 8, max: 72 })
+    .withMessage('Le nouveau mot de passe doit contenir entre 8 et 72 caractères'),
+  validate,
+  async (req, res) => {
+    const { ancien_password, nouveau_password } = req.body;
+    const [rows] = await db.query(
+      'SELECT password_hash FROM utilisateurs WHERE id = ?', [req.user.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Utilisateur introuvable' });
+
+    // 400 (et non 401) : le front déconnecte l'utilisateur sur toute réponse 401
+    if (!(await bcrypt.compare(ancien_password, rows[0].password_hash)))
+      return res.status(400).json({ error: 'Ancien mot de passe incorrect' });
+    if (ancien_password === nouveau_password)
+      return res.status(400).json({ error: 'Le nouveau mot de passe doit être différent' });
+
+    const hash = await bcrypt.hash(nouveau_password, 10);
+    await db.query('UPDATE utilisateurs SET password_hash = ? WHERE id = ?',
+      [hash, req.user.id]);
+    res.json({ ok: true });
+  });
 module.exports = router;
 
