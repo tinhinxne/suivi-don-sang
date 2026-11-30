@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check } from 'lucide-react'
+import { Building2, Check, Lock } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import layout from '../../components/layout/Layout.module.css'
 import Input from '../../components/ui/Input'
@@ -15,9 +15,10 @@ export default function NewRequestPage() {
   const navigate = useNavigate()
   const { addRequest } = useRequests()
 
-  const [hospitals, setHospitals] = useState([])
+  // undefined : chargement ; null : aucun hôpital rattaché
+  const [hospital, setHospital] = useState(undefined)
+  const [loadError, setLoadError] = useState('')
   const [form, setForm] = useState({
-    hospital: '',
     group: BLOOD_GROUPS[0],
     quantity: '1',
     urgency: URGENCIES[0],
@@ -25,12 +26,11 @@ export default function NewRequestPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api('/hopitaux')
-      .then((rows) => {
-        setHospitals(rows)
-        setForm((f) => ({ ...f, hospital: rows[0]?.nom || '' }))
-      })
-      .catch(() => {})
+    api('/auth/me')
+      .then((u) =>
+        setHospital(u.hopital_id ? { nom: u.hopital_nom, ville: u.hopital_ville } : null)
+      )
+      .catch((e) => setLoadError(e.message))
   }, [])
 
   function set(field) {
@@ -44,14 +44,9 @@ export default function NewRequestPage() {
       setError('Saisissez un nombre entier supérieur ou égal à 1.')
       return
     }
-    const hospital = hospitals.find((h) => h.nom === form.hospital)
-    if (!hospital) {
-      alert('Choisissez un hôpital.')
-      return
-    }
+    if (!hospital) return
     try {
       await addRequest({
-        hopitalId: hospital.id,
         group: form.group,
         quantity,
         urgency: form.urgency,
@@ -77,12 +72,24 @@ export default function NewRequestPage() {
           </div>
 
           <div className={styles.formBody}>
-            <Select
-              label="Hôpital"
-              options={hospitals.map((h) => h.nom)}
-              value={form.hospital}
-              onChange={set('hospital')}
-            />
+            <div className="field">
+              <span className="field__label">Hôpital</span>
+              <div className={styles.hospital}>
+                <Building2 size={17} aria-hidden="true" />
+                <span>
+                  {loadError && `Chargement impossible : ${loadError}`}
+                  {!loadError && hospital === undefined && 'Chargement…'}
+                  {hospital === null && 'Aucun hôpital rattaché'}
+                  {hospital && `${hospital.nom} · ${hospital.ville}`}
+                </span>
+                <Lock size={14} className={styles.lock} aria-hidden="true" />
+              </div>
+              <span className={styles.hint}>
+                {hospital === null
+                  ? 'Contactez l’administrateur pour rattacher votre compte.'
+                  : 'Votre établissement de rattachement.'}
+              </span>
+            </div>
 
             <div className={styles.row2}>
               <Select
@@ -110,7 +117,7 @@ export default function NewRequestPage() {
           </div>
 
           <div className={styles.formFooter}>
-            <button type="submit" className={panel.add}>
+            <button type="submit" className={panel.add} disabled={!hospital}>
               <Check size={15} strokeWidth={2.2} />
               Soumettre la demande
             </button>

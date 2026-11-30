@@ -60,11 +60,11 @@ export default function PersonnelPage() {
       .catch(() => {})
   }, [])
 
-  async function handleCreate({ name, email, password, role }) {
+  async function handleCreate({ name, email, password, role, hospitalId }) {
     try {
       await api('/auth/utilisateurs', {
         method: 'POST',
-        body: { nom: name, email, password, role },
+        body: { nom: name, email, password, role, hopital_id: hospitalId },
       })
       setOpen(false)
       setRefresh((n) => n + 1)

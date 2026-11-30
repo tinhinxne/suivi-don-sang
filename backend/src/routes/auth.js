@@ -29,14 +29,22 @@ router.post('/utilisateurs', authenticate, requireRole('administrateur'),
       if (!rows.length) throw new Error('Rôle inconnu');
       return true;
     }),
-  body('hopital_id').optional({ nullable: true }).isInt(),
+  // Un médecin doit être rattaché à un hôpital existant
+  body('hopital_id').custom(async (v, { req }) => {
+    if (req.body.role !== 'medecin') return true;
+    if (!Number.isInteger(Number(v)) || Number(v) < 1)
+      throw new Error('Choisissez l’hôpital du médecin');
+    const [rows] = await db.query('SELECT 1 FROM hopitaux WHERE id = ?', [v]);
+    if (!rows.length) throw new Error('Hôpital inconnu');
+    return true;
+  }),
   validate,
   async (req, res) => {
     const { nom, email, password, role, hopital_id } = req.body;
     const hash = await bcrypt.hash(password, 10);
     const [r] = await db.query(
       'INSERT INTO utilisateurs (nom, email, password_hash, role, hopital_id) VALUES (?,?,?,?,?)',
-      [nom, email, hash, role, role === 'medecin' ? hopital_id || null : null]);
+      [nom, email, hash, role, role === 'medecin' ? hopital_id : null]);
     res.status(201).json({ id: r.insertId });
   });
 
@@ -48,7 +56,10 @@ router.get('/utilisateurs', authenticate, requireRole('administrateur'), async (
 
 router.get('/me', authenticate, async (req, res) => {
   const [rows] = await db.query(
-    'SELECT id, nom, email, role, hopital_id FROM utilisateurs WHERE id = ?', [req.user.id]);
+    `SELECT u.id, u.nom, u.email, u.role, u.hopital_id,
+            h.nom AS hopital_nom, h.ville AS hopital_ville
+     FROM utilisateurs u LEFT JOIN hopitaux h ON h.id = u.hopital_id
+     WHERE u.id = ?`, [req.user.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Utilisateur introuvable' });
   res.json(rows[0]);
 });

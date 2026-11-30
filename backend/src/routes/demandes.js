@@ -24,15 +24,20 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', requireRole('medecin'),
-  body('hopital_id').isInt(), body('groupe_sanguin').isIn(GROUPES), body('quantite').isInt({ min: 1 }),
+  body('groupe_sanguin').isIn(GROUPES), body('quantite').isInt({ min: 1 }),
   body('urgence').optional().customSanitizer((v) => (typeof v === 'string' ? v.toLowerCase() : v))
     .isIn(['normale', 'urgente', 'critique']),
   validate,
   async (req, res) => {
-    const { hopital_id, groupe_sanguin, quantite, urgence } = req.body;
+    const { groupe_sanguin, quantite, urgence } = req.body;
+    // L'hôpital vient du compte du médecin, jamais du navigateur
+    const [[medecin]] = await db.query(
+      'SELECT hopital_id FROM utilisateurs WHERE id = ?', [req.user.id]);
+    if (!medecin?.hopital_id)
+      return res.status(409).json({ error: 'Aucun hôpital rattaché à votre compte' });
     const [r] = await db.query(
       'INSERT INTO demandes (medecin_id, hopital_id, groupe_sanguin, quantite, urgence) VALUES (?,?,?,?,?)',
-      [req.user.id, hopital_id, groupe_sanguin, quantite, urgence || 'normale']);
+      [req.user.id, medecin.hopital_id, groupe_sanguin, quantite, urgence || 'normale']);
     res.status(201).json({ id: r.insertId });
   });
 

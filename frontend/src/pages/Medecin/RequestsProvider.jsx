@@ -36,11 +36,10 @@ export default function RequestsProvider({ children }) {
       .catch(() => {})
   }, [refresh])
 
-  async function addRequest({ hopitalId, group, quantity, urgency }) {
+  async function addRequest({ group, quantity, urgency }) {
     await api('/demandes', {
       method: 'POST',
       body: {
-        hopital_id: hopitalId,
         groupe_sanguin: group,
         quantite: quantity,
         urgence: urgency,
