@@ -87,3 +87,35 @@ select.input {
   background: var(--rose-100);
   border-radius: 8px;
 }
+/* ---------- Lieu de prélèvement ---------- */
+.placeInput {
+  padding-right: 34px;
+}
+
+.places {
+  max-height: 150px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.places button {
+  width: 100%;
+  padding: 8px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.places button:hover {
+  background: var(--rose-100);
+}

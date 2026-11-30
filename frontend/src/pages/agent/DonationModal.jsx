@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Droplet, ChevronDown } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Droplet } from 'lucide-react'
 import Modal from '../../components/ui/Modal'
 import ModalFooter from '../../components/ui/ModalFooter'
 import DonorPicker from './DonorPicker'
 import NewDonorModal from './NewDonorModal'
 import { api } from '../../services/api'
-import { places } from './mockData'
+import PlaceField from './PlaceField'
+import { CENTRE, normPlace } from './places'
 import { formatDate } from './formatDate'
 import {
   addDays,
@@ -22,7 +23,9 @@ export default function DonationModal({ onClose, onSave }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [date, setDate] = useState(isoLocal()) // par défaut : aujourd'hui
-  const [place, setPlace] = useState(places[0])
+  const [place, setPlace] = useState(CENTRE)
+  const [places, setPlaces] = useState([])
+  const onPlacesLoaded = useCallback((list) => setPlaces(list), [])
   const [newDonor, setNewDonor] = useState(null) // null = fermé, sinon { nom }
   const [saving, setSaving] = useState(false)      // ← AJOUTÉE
   const [saveError, setSaveError] = useState('')
@@ -52,7 +55,9 @@ export default function DonationModal({ onClose, onSave }) {
     setSaving(true)
     setSaveError('')
     try {
-      await onSave({ donneurId: donor.id, date, place })
+      // Un lieu déjà connu garde son orthographe d'origine
+      const known = places.find((p) => normPlace(p) === normPlace(place))
+      await onSave({ donneurId: donor.id, date, place: known || place.trim() })
     } catch (e) {
       setSaveError(e.message)
       setSaving(false)
@@ -120,24 +125,7 @@ export default function DonationModal({ onClose, onSave }) {
             )}
           </div>
 
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="don-place">
-              Lieu de prélèvement
-            </label>
-            <div className={styles.selectWrap}>
-              <select
-                id="don-place"
-                className={styles.input}
-                value={place}
-                onChange={(e) => setPlace(e.target.value)}
-              >
-                {places.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} className={styles.chevron} />
-            </div>
-          </div>
+          <PlaceField value={place} onChange={setPlace} onPlacesLoaded={onPlacesLoaded} />
         </div>
 
                 {saveError && <span className={styles.error}>{saveError}</span>}
@@ -145,7 +133,7 @@ export default function DonationModal({ onClose, onSave }) {
         <ModalFooter
           onCancel={onClose}
           onConfirm={handleSave}
-          confirmDisabled={!!dateError || !donor || tropTot || saving}
+          confirmDisabled={!!dateError || !donor || tropTot || !place.trim() || saving}
         />
       </Modal>
 
