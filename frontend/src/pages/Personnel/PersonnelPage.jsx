@@ -3,7 +3,9 @@ import { Plus } from 'lucide-react'
 import PageHeader from '../../components/layout/PageHeader'
 import layout from '../../components/layout/Layout.module.css'
 import styles from '../../components/ui/DataPanel.module.css'
+import filtersStyles from './Personnel.module.css'
 import CreateAccountModal from './CreateAccountModal'
+import { matches } from './search'
 import { api } from '../../services/api'
 import { roleDisplay } from '../Roles/roleLabels'
 
@@ -21,7 +23,10 @@ function initials(name) {
     .join('')
 }
 
+const NO_FILTER = { query: '', role: '', status: '', hospitalId: '' }
+
 const toPerson = (u) => ({
+  hospitalId: u.hopital_id,
   id: u.id,
   name: u.nom,
   email: u.email,
@@ -34,7 +39,10 @@ export default function PersonnelPage() {
   const [people, setPeople] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState(false)
+  // null : fermé ; {} : création ; { account } : modification
+  const [modal, setModal] = useState(null)
+  const [hospitals, setHospitals] = useState([])
+  const [filters, setFilters] = useState(NO_FILTER)
   const [refresh, setRefresh] = useState(0)
   const [roles, setRoles] = useState([])
 
@@ -60,13 +68,38 @@ export default function PersonnelPage() {
       .catch(() => {})
   }, [])
 
-  async function handleCreate({ name, email, password, role, hospitalId }) {
+  // Rechargés à la fermeture de la fenêtre : un hôpital a pu y être ajouté
+  useEffect(() => {
+    api('/hopitaux')
+      .then(setHospitals)
+      .catch(() => {})
+  }, [modal])
+
+  const hospitalName = (id) => hospitals.find((h) => h.id === id)?.nom || ''
+
+  const shown = people.filter(
+    (p) =>
+      matches(filters.query, p.name, p.email, hospitalName(p.hospitalId)) &&
+      (!filters.role || p.role === filters.role) &&
+      (!filters.status || String(p.active) === filters.status) &&
+      (!filters.hospitalId || String(p.hospitalId) === filters.hospitalId)
+  )
+  const filtered = Object.values(filters).some(Boolean)
+
+  // Rôles proposés dans le filtre : ceux qui existent ou qui sont utilisés
+  const filterRoles = [...new Set([...roles.map((r) => r.value), ...people.map((p) => p.role)])]
+
+  function setFilter(field) {
+    return (e) => setFilters((f) => ({ ...f, [field]: e.target.value }))
+  }
+
+  async function handleSave({ name, email, password, role, hospitalId }) {
+    const body = { nom: name, email, role, hopital_id: hospitalId }
+    const id = modal.account?.id
     try {
-      await api('/auth/utilisateurs', {
-        method: 'POST',
-        body: { nom: name, email, password, role, hopital_id: hospitalId },
-      })
-      setOpen(false)
+      if (id) await api(`/auth/utilisateurs/${id}`, { method: 'PATCH', body })
+      else await api('/auth/utilisateurs', { method: 'POST', body: { ...body, password } })
+      setModal(null)
       setRefresh((n) => n + 1)
     } catch (e) {
       alert(e.message)
@@ -93,7 +126,7 @@ export default function PersonnelPage() {
               <h2 className={styles.title}>Personnel</h2>
               <p className={styles.sub}>Médecins et agents du centre</p>
             </div>
-            <button className={styles.add} onClick={() => setOpen(true)}>
+            <button className={styles.add} onClick={() => setModal({})}>
               <Plus size={15} strokeWidth={2.2} />
               Ajouter un compte
             </button>
@@ -102,19 +135,56 @@ export default function PersonnelPage() {
           {loading && <p className={styles.muted}>Chargement…</p>}
           {error && <p className={styles.muted}>{error}</p>}
 
+          <div className={filtersStyles.filters}>
+            <input
+              type="search"
+              aria-label="Rechercher"
+              placeholder="Rechercher un nom, un e-mail ou un hôpital"
+              value={filters.query}
+              onChange={setFilter('query')}
+            />
+            <select aria-label="Filtrer par rôle" value={filters.role} onChange={setFilter('role')}>
+              <option value="">Tous les rôles</option>
+              {filterRoles.map((r) => (
+                <option key={r} value={r}>{ROLE_LABELS[r] || roleDisplay(r)}</option>
+              ))}
+            </select>
+            <select aria-label="Filtrer par statut" value={filters.status} onChange={setFilter('status')}>
+              <option value="">Tous les statuts</option>
+              <option value="true">Actif</option>
+              <option value="false">Désactivé</option>
+            </select>
+            <select aria-label="Filtrer par hôpital" value={filters.hospitalId} onChange={setFilter('hospitalId')}>
+              <option value="">Tous les hôpitaux</option>
+              {hospitals.map((h) => (
+                <option key={h.id} value={h.id}>{h.nom}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className={filtersStyles.count}>
+            <span>{shown.length} sur {people.length} compte(s)</span>
+            {filtered && (
+              <button className={styles.action} onClick={() => setFilters(NO_FILTER)}>
+                Réinitialiser les filtres
+              </button>
+            )}
+          </div>
+
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th>Nom</th>
                   <th>Rôle</th>
+                  <th>Hôpital</th>
                   <th>Statut</th>
                   <th>Dernière connexion</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {people.map((p) => (
+                {shown.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <div className={styles.person}>
@@ -126,6 +196,7 @@ export default function PersonnelPage() {
                       </div>
                     </td>
                     <td className={styles.muted}>{ROLE_LABELS[p.role] || roleDisplay(p.role)}</td>
+                    <td className={styles.muted}>{hospitalName(p.hospitalId) || '—'}</td>
                     <td>
                       <span className={`${styles.badge} ${p.active ? styles.on : styles.off}`}>
                         {p.active ? 'Actif' : 'Désactivé'}
@@ -133,26 +204,37 @@ export default function PersonnelPage() {
                     </td>
                     <td className={styles.muted}>{p.lastLogin}</td>
                     <td>
-                      {p.active ? (
-                        <button className={styles.action} onClick={() => changeStatus(p.id, 'inactif')}>
-                          Désactiver
+                      <div className={filtersStyles.actions}>
+                        <button className={styles.action} onClick={() => setModal({ account: p })}>
+                          Modifier
                         </button>
-                      ) : (
-                        <button className={styles.action} onClick={() => changeStatus(p.id, 'actif')}>
-                          Réactiver
+                        <button
+                          className={styles.action}
+                          onClick={() => changeStatus(p.id, p.active ? 'inactif' : 'actif')}
+                        >
+                          {p.active ? 'Désactiver' : 'Réactiver'}
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {!loading && !error && !shown.length && (
+            <p className={filtersStyles.count}>Aucun compte ne correspond.</p>
+          )}
         </section>
       </div>
 
-      {open && (
-        <CreateAccountModal roles={roles} onClose={() => setOpen(false)} onCreate={handleCreate} />
+      {modal && (
+        <CreateAccountModal
+          roles={roles}
+          account={modal.account}
+          onClose={() => setModal(null)}
+          onSave={handleSave}
+        />
       )}
     </>
   )

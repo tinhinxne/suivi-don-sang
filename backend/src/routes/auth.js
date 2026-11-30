@@ -19,17 +19,18 @@ router.post('/login',
     res.json({ token, user: { id: u.id, nom: u.nom, email: u.email, role: u.role, hopital_id: u.hopital_id } });
   });
 
-// Création de comptes : réservée à l'administrateur
-router.post('/utilisateurs', authenticate, requireRole('administrateur'),
-  body('nom').notEmpty(), body('email').isEmail(), body('password').isLength({ min: 8 }),
+// Règles communes à la création et à la modification d'un compte
+const roleValide = () =>
   body('role').customSanitizer((v) => (typeof v === 'string' ? v.toLowerCase() : v))
     .custom(async (v) => {
       if (v === 'administrateur') throw new Error('Rôle non autorisé');
       const [rows] = await db.query('SELECT 1 FROM roles WHERE code = ?', [v]);
       if (!rows.length) throw new Error('Rôle inconnu');
       return true;
-    }),
-  // Un médecin doit être rattaché à un hôpital existant
+    });
+
+// Un médecin doit être rattaché à un hôpital existant
+const hopitalValide = () =>
   body('hopital_id').custom(async (v, { req }) => {
     if (req.body.role !== 'medecin') return true;
     if (!Number.isInteger(Number(v)) || Number(v) < 1)
@@ -37,7 +38,13 @@ router.post('/utilisateurs', authenticate, requireRole('administrateur'),
     const [rows] = await db.query('SELECT 1 FROM hopitaux WHERE id = ?', [v]);
     if (!rows.length) throw new Error('Hôpital inconnu');
     return true;
-  }),
+  });
+
+// Création de comptes : réservée à l'administrateur
+router.post('/utilisateurs', authenticate, requireRole('administrateur'),
+  body('nom').notEmpty(), body('email').isEmail(), body('password').isLength({ min: 8 }),
+  roleValide(),
+  hopitalValide(),
   validate,
   async (req, res) => {
     const { nom, email, password, role, hopital_id } = req.body;
@@ -53,6 +60,33 @@ router.get('/utilisateurs', authenticate, requireRole('administrateur'), async (
     'SELECT id, nom, email, role, statut, derniere_connexion, hopital_id FROM utilisateurs');
   res.json(rows);
 });
+
+// Modification d'un compte du personnel : réservée à l'administrateur
+router.patch('/utilisateurs/:id', authenticate, requireRole('administrateur'),
+  body('nom').trim().notEmpty().withMessage('Le nom est obligatoire')
+    .isLength({ max: 100 }).withMessage('Nom trop long'),
+  body('email').trim().isEmail().withMessage('Email invalide')
+    .isLength({ max: 150 }).withMessage('Email trop long'),
+  roleValide(),
+  hopitalValide(),
+  validate,
+  async (req, res) => {
+    const [rows] = await db.query('SELECT role FROM utilisateurs WHERE id = ?', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Utilisateur introuvable' });
+    if (rows[0].role === 'administrateur')
+      return res.status(403).json({ error: 'Un compte administrateur ne se modifie pas ici' });
+    const { nom, email, role, hopital_id } = req.body;
+    try {
+      await db.query(
+        'UPDATE utilisateurs SET nom = ?, email = ?, role = ?, hopital_id = ? WHERE id = ?',
+        [nom, email, role, role === 'medecin' ? hopital_id : null, req.params.id]);
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY')
+        return res.status(409).json({ error: 'Cet email est déjà utilisé' });
+      throw e;
+    }
+    res.json({ ok: true });
+  });
 
 router.get('/me', authenticate, async (req, res) => {
   const [rows] = await db.query(
