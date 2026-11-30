@@ -7,6 +7,9 @@ const { authenticate, requireRole } = require('../middleware/auth');
 
 router.use(authenticate, requireRole('administrateur', 'agent_centre'));
 
+// Un don ne peut pas être dans le futur, ni remonter à plus de 30 jours
+const JOURS_MAX_PASSE = 30;
+
 // Registre : une ligne par poche (c'est ce que la page « Dons » affiche)
 router.get('/', async (_req, res) => {
   const [rows] = await db.query(
@@ -35,7 +38,15 @@ router.post('/', requireRole('agent_centre'),
   body('lieu').notEmpty(),
   body('volume_ml').optional().isInt({ min: 1 }),
   body('nb_poches').optional().isInt({ min: 1, max: 10 }),
-  body('date_collecte').optional().isISO8601(),
+  body('date_collecte').optional().isISO8601().custom((v) => {
+    const d = new Date(v);
+    const maintenant = new Date();
+    const limite = new Date();
+    limite.setDate(limite.getDate() - JOURS_MAX_PASSE);
+    if (d > maintenant) throw new Error('La date de collecte ne peut pas être dans le futur');
+    if (d < limite) throw new Error(`La date de collecte ne peut pas remonter à plus de ${JOURS_MAX_PASSE} jours`);
+    return true;
+  }),
   validate,
   async (req, res) => {
     const { donneur_id, lieu, date_collecte } = req.body;
