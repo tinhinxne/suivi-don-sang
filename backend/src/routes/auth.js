@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+const { signToken } = require('../config/jwt');
 const { body } = require('express-validator');
 const db = require('../db');
 const validate = require('../middleware/validate');
@@ -14,8 +14,7 @@ router.post('/login',
     if (!u || u.statut !== 'actif' || !(await bcrypt.compare(req.body.password, u.password_hash)))
       return res.status(401).json({ error: 'Identifiants incorrects' });
     await db.query('UPDATE utilisateurs SET derniere_connexion = NOW() WHERE id = ?', [u.id]);
-    const token = jwt.sign({ id: u.id, role: u.role, hopital_id: u.hopital_id },
-      process.env.JWT_SECRET, { expiresIn: '8h' });
+    const token = signToken({ id: u.id, role: u.role, hopital_id: u.hopital_id });
     res.json({ token, user: { id: u.id, nom: u.nom, email: u.email, role: u.role, hopital_id: u.hopital_id } });
   });
 
