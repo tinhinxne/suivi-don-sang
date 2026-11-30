@@ -9,6 +9,8 @@ router.use(authenticate, requireRole('administrateur', 'agent_centre'));
 
 // Un don ne peut pas être dans le futur, ni remonter à plus de 30 jours
 const JOURS_MAX_PASSE = 30;
+// Délai minimum entre deux dons d'un même donneur : 8 semaines
+const DELAI_ENTRE_DONS = 56;
 
 // Registre : une ligne par poche (c'est ce que la page « Dons » affiche)
 router.get('/', async (_req, res) => {
@@ -43,6 +45,7 @@ router.post('/', requireRole('agent_centre'),
     const maintenant = new Date();
     const limite = new Date();
     limite.setDate(limite.getDate() - JOURS_MAX_PASSE);
+    limite.setHours(0, 0, 0, 0); // le 30e jour est accepté en entier
     if (d > maintenant) throw new Error('La date de collecte ne peut pas être dans le futur');
     if (d < limite) throw new Error(`La date de collecte ne peut pas remonter à plus de ${JOURS_MAX_PASSE} jours`);
     return true;
@@ -56,9 +59,23 @@ router.post('/', requireRole('agent_centre'),
     try {
       await conn.beginTransaction();
 
-      const [dn] = await conn.query('SELECT groupe_sanguin FROM donneurs WHERE id = ?', [donneur_id]);
+      // FOR UPDATE : deux enregistrements simultanés du même donneur passent l'un après l'autre
+      const [dn] = await conn.query(
+        'SELECT groupe_sanguin FROM donneurs WHERE id = ? FOR UPDATE', [donneur_id]);
       if (!dn[0]) { await conn.rollback(); return res.status(404).json({ error: 'Donneur introuvable' }); }
       const groupe = dn[0].groupe_sanguin;
+
+      const jour = date_collecte || new Date();
+      const [proches] = await conn.query(
+        `SELECT 1 FROM dons
+         WHERE donneur_id = ? AND ABS(DATEDIFF(date_collecte, ?)) < ? LIMIT 1`,
+        [donneur_id, jour, DELAI_ENTRE_DONS]);
+      if (proches.length) {
+        await conn.rollback();
+        return res.status(409).json({
+          error: 'Un délai de 8 semaines minimum est requis entre deux dons de ce donneur',
+        });
+      }
 
       const [r] = await conn.query(
         `INSERT INTO dons (donneur_id, agent_id, date_collecte, lieu, volume_ml, groupe_sanguin)

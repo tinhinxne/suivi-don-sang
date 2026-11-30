@@ -18,7 +18,8 @@ export function ilYa(ans) {
   return isoLocal(d)
 }
 
-export const MAX_JOURS_FUTUR = 30
+export const MAX_JOURS_PASSE = 30
+export const DELAI_ENTRE_DONS = 56 // 8 semaines
 export const AGE_MIN = 18
 export const AGE_MAX = 100
 
@@ -30,14 +31,20 @@ function dateReelle(value) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d
 }
 
-// Date du don : d'aujourd'hui à aujourd'hui + 30 jours. Renvoie '' si valide.
+// Date du don : d'il y a 30 jours à aujourd'hui. Renvoie '' si valide.
 export function validerDateDon(value) {
   if (!value) return 'Choisissez la date du don.'
   if (!dateReelle(value)) return 'Date invalide.'
-  if (value < isoLocal()) return 'La date ne peut pas être dans le passé.'
-  if (value > addDays(MAX_JOURS_FUTUR))
-    return `La date ne peut pas dépasser ${MAX_JOURS_FUTUR} jours à partir d'aujourd'hui.`
+  if (value > isoLocal()) return 'La date ne peut pas être dans le futur.'
+  if (value < addDays(-MAX_JOURS_PASSE))
+    return `La date ne peut pas remonter à plus de ${MAX_JOURS_PASSE} jours.`
   return ''
+}
+
+// Premier jour (AAAA-MM-JJ) où un nouveau don est autorisé après « dernierDon »
+export function prochainDonPossible(dernierDon) {
+  const [y, m, d] = String(dernierDon).slice(0, 10).split('-').map(Number)
+  return isoLocal(new Date(y, m - 1, d + DELAI_ENTRE_DONS))
 }
 
 // Date de naissance d'un donneur : entre 18 et 100 ans. Renvoie '' si valide.

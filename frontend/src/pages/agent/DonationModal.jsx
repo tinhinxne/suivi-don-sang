@@ -7,7 +7,13 @@ import NewDonorModal from './NewDonorModal'
 import { api } from '../../services/api'
 import { places } from './mockData'
 import { formatDate } from './formatDate'
-import { addDays, isoLocal, MAX_JOURS_FUTUR, validerDateDon } from './dateRules'
+import {
+  addDays,
+  isoLocal,
+  MAX_JOURS_PASSE,
+  prochainDonPossible,
+  validerDateDon,
+} from './dateRules'
 import styles from './DonationModal.module.css'
 
 export default function DonationModal({ onClose, onSave }) {
@@ -33,6 +39,8 @@ export default function DonationModal({ onClose, onSave }) {
 
   const donor = donors.find((d) => String(d.id) === String(donorId))
   const dateError = validerDateDon(date)
+  const prochain = donor?.dernier_don ? prochainDonPossible(donor.dernier_don) : ''
+  const tropTot = Boolean(prochain) && date < prochain
 
   const handleDonorCreated = (d) => {
     setDonors((list) => [...list, d])
@@ -72,13 +80,20 @@ export default function DonationModal({ onClose, onSave }) {
             {loadError && <span className={styles.error}>{loadError}</span>}
             {donor && (
               <div className={styles.donorInfo}>
-                <span>Groupe sanguin : <strong>{donor.groupe_sanguin}</strong></span>
+                <span>
+                  {donor.nom} {donor.prenom} · <strong>{donor.groupe_sanguin}</strong>
+                </span>
                 <span>
                   {donor.dernier_don
                     ? `Dernier don : ${formatDate(String(donor.dernier_don).slice(0, 10))}`
-                    : 'Aucun don enregistré'}
+                    : 'Aucun don pour ce donneur'}
                 </span>
               </div>
+            )}
+            {tropTot && (
+              <span className={styles.error} role="alert">
+                Prochain don possible à partir du {formatDate(prochain)} (8 semaines minimum).
+              </span>
             )}
           </div>
 
@@ -90,8 +105,8 @@ export default function DonationModal({ onClose, onSave }) {
               id="don-date"
               type="date"
               className={`${styles.input} ${dateError ? styles.inputInvalid : ''}`}
-              min={isoLocal()}
-              max={addDays(MAX_JOURS_FUTUR)}
+              min={addDays(-MAX_JOURS_PASSE)}
+              max={isoLocal()}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               aria-invalid={dateError ? 'true' : undefined}
@@ -100,7 +115,7 @@ export default function DonationModal({ onClose, onSave }) {
               <span className={styles.error}>{dateError}</span>
             ) : (
               <span className={styles.hint}>
-                Jusqu'au {formatDate(addDays(MAX_JOURS_FUTUR))} au plus tard.
+                Entre le {formatDate(addDays(-MAX_JOURS_PASSE))} et aujourd'hui.
               </span>
             )}
           </div>
@@ -130,7 +145,7 @@ export default function DonationModal({ onClose, onSave }) {
         <ModalFooter
           onCancel={onClose}
           onConfirm={handleSave}
-          confirmDisabled={!!dateError || !donor|| saving}
+          confirmDisabled={!!dateError || !donor || tropTot || saving}
         />
       </Modal>
 
