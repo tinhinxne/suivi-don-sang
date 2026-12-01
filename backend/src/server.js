@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -14,7 +13,7 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/,
 }));
 app.use(express.json());
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));   // ← MODIFIÉ
 
 app.get('/api/health', async (_req, res) => {
   await db.query('SELECT 1');
@@ -28,8 +27,8 @@ app.use('/api/dons', require('./routes/dons'));
 app.use('/api/poches', require('./routes/poches'));
 app.use('/api/demandes', require('./routes/demandes'));
 app.use('/api/distributions', require('./routes/distributions'));
-app.use('/api/stats', require('./routes/stats')); 
-app.use('/api/roles', require('./routes/roles'));   // ← AJOUTER
+app.use('/api/stats', require('./routes/stats'));
+app.use('/api/roles', require('./routes/roles'));
 
 app.use((req, res) => res.status(404).json({ error: 'Route introuvable' }));
 app.use((err, _req, res, _next) => {
@@ -38,9 +37,13 @@ app.use((err, _req, res, _next) => {
     .json({ error: err.code === 'ER_DUP_ENTRY' ? 'Valeur déjà existante' : 'Erreur serveur' });
 });
 
-const port = process.env.PORT || 3000;
-app.listen(port, async () => {
-  try { await db.query('SELECT 1'); console.log(`API sur http://localhost:${port} — MySQL OK`); }
-  catch (e) { console.error('Connexion MySQL impossible :', e.message); }
-});
+// ← MODIFIÉ : démarrage uniquement si lancé directement (pas pendant les tests)
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  app.listen(port, async () => {
+    try { await db.query('SELECT 1'); console.log(`API sur http://localhost:${port} — MySQL OK`); }
+    catch (e) { console.error('Connexion MySQL impossible :', e.message); }
+  });
+}
 
+module.exports = app;
