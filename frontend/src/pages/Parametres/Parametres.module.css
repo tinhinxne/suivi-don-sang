@@ -36,20 +36,53 @@
   align-self: flex-start;
 }
 
+
 .ok,
 .ko {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 0;
+  background: none;
   font-size: 0.9rem;
+  font-weight: 500;
 }
 
 .ok {
-  background: var(--green-bg);
   color: var(--green-ink);
 }
 
 .ko {
-  background: var(--red-bg);
   color: var(--red-ink);
+}
+
+
+.bandeau {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--burgundy-800);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.bandeauIcone {
+  flex-shrink: 0;
+  color: var(--burgundy-800);
+}
+
+.bandeauTexte {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.bandeauTexte strong {
+  color: var(--burgundy-800);
+  font-weight: 600;
 }

@@ -15,6 +15,13 @@ export function clearSession() {
   sessionStorage.removeItem('user')
 }
 
+const PAGE_PARAMETRES = {
+  administrateur: '/parametres',
+  agent_centre: '/agent/parametres',
+  medecin: '/medecin/parametres',
+}
+
+
 export async function api(chemin, options = {}) {
   const token = getToken()
   const res = await fetch(`${API_URL}${chemin}`, {
@@ -33,6 +40,15 @@ export async function api(chemin, options = {}) {
   }
 
   const data = await res.json().catch(() => null)
+ if (res.status === 403 && data?.code === 'PASSWORD_CHANGE_REQUIRED') {
+    const u = getUser()
+    const page = PAGE_PARAMETRES[u?.role] || '/'
+    if (u) saveUser({ ...u, must_change_password: true })
+    if (window.location.pathname !== page) window.location.href = page
+    // pas d'erreur : la page reste vide pendant la redirection
+    return new Promise(() => {})
+  }
+  
   if (!res.ok) throw new Error(data?.error || data?.errors?.[0]?.msg || 'Erreur serveur')
   return data
 }

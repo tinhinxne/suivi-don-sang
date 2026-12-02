@@ -5,14 +5,30 @@ import Input from '../../components/ui/Input'
 import Button from '../../components/ui/Button'
 import { api, getUser, saveUser } from '../../services/api'
 import styles from './Parametres.module.css'
+import { CheckCircle2, AlertCircle, KeyRound } from 'lucide-react'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const ACCUEIL = {
+  administrateur: '/dashboard',
+  agent_centre: '/agent/dashboard',
+  medecin: '/medecin/dashboard',
+}
+
+function erreurMotDePasse(mdp) {
+  if (mdp.length < 12 || mdp.length > 72) return 'Entre 12 et 72 caractères'
+  if (!/[A-Z]/.test(mdp)) return 'Au moins une majuscule'
+  if (!/[0-9]/.test(mdp)) return 'Au moins un chiffre'
+  if (!/[^A-Za-z0-9]/.test(mdp)) return 'Au moins un symbole'
+  return null
+}
 function Message({ msg }) {
   if (!msg) return null
+  const Icone = msg.type === 'ok' ? CheckCircle2 : AlertCircle
   return (
     <p className={msg.type === 'ok' ? styles.ok : styles.ko} role="status">
-      {msg.text}
+      <Icone size={18} aria-hidden="true" />
+      <span>{msg.text}</span>
     </p>
   )
 }
@@ -66,7 +82,10 @@ export default function ParametresPage() {
     e.preventDefault()
     const errs = {}
     if (!ancien) errs.ancien = 'Ancien mot de passe requis'
-    if (nouveau.length < 8) errs.nouveau = '8 caractères minimum'
+    // if (nouveau.length < 8) errs.nouveau = '8 caractères minimum'
+    const problemeMdp = erreurMotDePasse(nouveau)
+if (problemeMdp) errs.nouveau = problemeMdp
+
     if (confirm !== nouveau) errs.confirm = 'Les mots de passe ne correspondent pas'
     setPwdErrors(errs)
     setPwdMsg(null)
@@ -81,7 +100,16 @@ export default function ParametresPage() {
       setAncien('')
       setNouveau('')
       setConfirm('')
-      setPwdMsg({ type: 'ok', text: 'Mot de passe modifié.' })
+      // setPwdMsg({ type: 'ok', text: 'Mot de passe modifié.' })
+
+            setPwdMsg({ type: 'ok', text: 'Mot de passe modifié.' })
+      if (user?.must_change_password) {
+        saveUser({ ...user, must_change_password: false })
+        // rechargement complet : les pages se rechargent avec un compte débloqué
+        setTimeout(() => { window.location.href = ACCUEIL[user.role] || '/' }, 1200)
+      }
+
+
     } catch (err) {
       setPwdMsg({ type: 'ko', text: err.message })
     } finally {
@@ -94,6 +122,15 @@ export default function ParametresPage() {
       <PageHeader title="Paramètres" subtitle="Gérez vos informations personnelles et votre mot de passe" />
 
       <div className={layout.content}>
+                {user?.must_change_password && (
+          <div className={styles.bandeau} role="alert">
+            <KeyRound className={styles.bandeauIcone} size={16} aria-hidden="true" />
+            <p className={styles.bandeauTexte}>
+              <strong>Mot de passe provisoire.</strong> Remplacez-le pour accéder à l'application.
+            </p>
+          </div>
+        )}
+
         <div className={styles.grid}>
           <section className={styles.card}>
             <h2 className={styles.title}>Informations personnelles</h2>
@@ -112,7 +149,7 @@ export default function ParametresPage() {
 
           <section className={styles.card}>
             <h2 className={styles.title}>Mot de passe</h2>
-            <p className={styles.sub}>Choisissez un nouveau mot de passe d'au moins 8 caractères</p>
+            <p className={styles.sub}>12 caractères minimum, avec une majuscule, un chiffre et un symbole</p>
             <form onSubmit={savePassword} className={styles.form} noValidate>
               <Input label="Ancien mot de passe" type="password" value={ancien}
                 error={pwdErrors.ancien} onChange={(e) => setAncien(e.target.value)}

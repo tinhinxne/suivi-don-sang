@@ -65,6 +65,7 @@ export default function App() {
         <Route path="/medecin/poches" element={<StockPage />} />
         <Route path="/medecin/nouvelle-demande" element={<NewRequestPage />} />
         <Route path="/medecin/mes-demandes" element={<MyRequestsPage />} />
+                <Route path="/medecin/parametres" element={<ParametresPage />} />
       </Route>
 
       {/* Agent du centre */}
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/agent/demandes" element={<AgentRequests />} />
         <Route path="/agent/distribution" element={<AgentDistribution />} />
         <Route path="/agent/tracabilite" element={<AgentTraceability />} />
+                <Route path="/agent/parametres" element={<ParametresPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

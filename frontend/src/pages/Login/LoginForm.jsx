@@ -1,4 +1,5 @@
-import { useState } from 'react'
+// import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Input from '../../components/ui/Input'
 import Checkbox from '../../components/ui/Checkbox'
@@ -17,6 +18,29 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false)
 
   const [showPassword, setShowPassword] = useState(false)
+    const [blockedUntil, setBlockedUntil] = useState(0) // heure de fin du blocage
+  const [secondsLeft, setSecondsLeft] = useState(0) // secondes restantes
+
+    // Compte à rebours : tant qu'il reste des secondes, le bouton est inactif
+  useEffect(() => {
+    if (!blockedUntil) return
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((blockedUntil - Date.now()) / 1000))
+      setSecondsLeft(left)
+      if (left === 0) {
+        setBlockedUntil(0)
+        setError('')
+      }
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [blockedUntil])
+
+  const bloque = secondsLeft > 0
+  const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
+  const secondes = String(secondsLeft % 60).padStart(2, '0')
+
 
   async function handleSubmit(e) {
   e.preventDefault()
@@ -35,6 +59,12 @@ export default function LoginForm() {
       body: JSON.stringify({ email: email.trim(), password }),
     })
     const data = await res.json()
+
+        if (res.status === 429) {
+      setBlockedUntil(Date.now() + (data.retry_after || 900) * 1000)
+      setError('Trop de tentatives de connexion. Votre accès est temporairement bloqué.')
+      return
+    }
 
     if (!res.ok) {
       setError(
@@ -70,53 +100,7 @@ export default function LoginForm() {
     setLoading(false)
   }
 }
-//   async function handleSubmit(e) {
-//     e.preventDefault()
-//     setError('')
-//     setLoading(true)
-//     try {
-//       const res = await fetch(`${API_URL}/auth/login`, {
-//         method: 'POST',
-//         headers: { 'Content-Type': 'application/json' },
-//         body: JSON.stringify({ email, password }),
-//       })
-//       const data = await res.json()
-//       if (!res.ok) {
-//         setError(data.error || 'Erreur de connexion')
-//         return
-//       }
-//       const storage = remember ? localStorage : sessionStorage
-//       // storage.setItem('token', data.token)
-//       // storage.setItem('user', JSON.stringify(data.user))
-//       // navigate('/dashboard')
 
-//       storage.setItem('token', data.token)
-// storage.setItem('user', JSON.stringify(data.user))
-
-// switch (data.user.role?.toLowerCase()) {
-//   case 'administrateur':
-//     navigate('/dashboard')
-//     break
-
-//   case 'agent_centre':
-//     navigate('/agent/dashboard')
-//     break
-
-//   case 'medecin':
-//     navigate('/medecin/dashboard')
-//     break
-
-//   default:
-//     setError('Rôle utilisateur non reconnu')
-//     storage.removeItem('token')
-//     storage.removeItem('user')
-// }
-//     } catch {
-//       setError('Serveur injoignable')
-//     } finally {
-//       setLoading(false)
-//     }
-//   }
 
   return (
     // <form className={styles.form} onSubmit={handleSubmit}>
@@ -170,8 +154,9 @@ export default function LoginForm() {
       />
 
      {error && <p className="field__error" role="alert">{error}</p>}
-      <Button type="submit" withArrow disabled={loading}>
-        {loading ? 'Connexion…' : 'Se connecter'}
+  
+            <Button type="submit" withArrow disabled={loading || bloque}>
+        {bloque ? `Réessayez dans ${minutes}:${secondes}` : loading ? 'Connexion…' : 'Se connecter'}
       </Button>
     </form>
   )

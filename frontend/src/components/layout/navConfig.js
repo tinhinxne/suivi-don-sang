@@ -35,6 +35,7 @@ export const doctorNav = [
   { to: '/medecin/poches', label: 'Poches disponibles', icon: Droplets },
   { to: '/medecin/nouvelle-demande', label: 'Nouvelle demande', icon: Plus },
   { to: '/medecin/mes-demandes', label: 'Mes demandes', icon: Calendar },
+    { to: '/medecin/parametres', label: 'Paramètres', icon: Settings },
 ]
 
 export const agentNav = [
@@ -45,6 +46,7 @@ export const agentNav = [
   { to: '/agent/demandes', label: 'Demandes reçues', icon: Calendar },
   { to: '/agent/distribution', label: 'Distribution', icon: Truck },
   { to: '/agent/tracabilite', label: 'Traçabilité', icon: Link2 },
+    { to: '/agent/parametres', label: 'Paramètres', icon: Settings },
 ]
 
 export const agentUser = {

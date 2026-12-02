@@ -5,8 +5,34 @@ const { body } = require('express-validator');
 const db = require('../db');
 const validate = require('../middleware/validate');
 const { authenticate, requireRole } = require('../middleware/auth');
+const rateLimit = require('express-rate-limit');
 
-router.post('/login',
+const limiteConnexion = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    const secondes = Math.max(1, Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000));
+    res.status(429).json({
+      error: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.',
+      retry_after: secondes,
+    });
+  },
+});
+
+// Mot de passe fort : 12 à 72 caractères avec majuscule, chiffre et symbole.
+// 72 est la limite de bcrypt : au-delà, il ignorerait la fin du mot de passe.
+const motDePasseFort = (champ) =>
+  body(champ)
+    .isLength({ min: 12, max: 72 })
+    .withMessage('Le mot de passe doit contenir entre 12 et 72 caractères')
+    .matches(/[A-Z]/).withMessage('Le mot de passe doit contenir au moins une majuscule')
+    .matches(/[0-9]/).withMessage('Le mot de passe doit contenir au moins un chiffre')
+    .matches(/[^A-Za-z0-9]/).withMessage('Le mot de passe doit contenir au moins un symbole');
+
+router.post('/login', limiteConnexion,
   body('email').isEmail(), body('password').notEmpty(), validate,
   async (req, res) => {
     const [rows] = await db.query('SELECT * FROM utilisateurs WHERE email = ?', [req.body.email]);
@@ -15,7 +41,8 @@ router.post('/login',
       return res.status(401).json({ error: 'Identifiants incorrects' });
     await db.query('UPDATE utilisateurs SET derniere_connexion = NOW() WHERE id = ?', [u.id]);
     const token = signToken({ id: u.id, role: u.role, hopital_id: u.hopital_id });
-    res.json({ token, user: { id: u.id, nom: u.nom, email: u.email, role: u.role, hopital_id: u.hopital_id } });
+    // res.json({ token, user: { id: u.id, nom: u.nom, email: u.email, role: u.role, hopital_id: u.hopital_id } });
+    res.json({ token, user: { id: u.id, nom: u.nom, email: u.email, role: u.role, hopital_id: u.hopital_id, must_change_password: !!u.must_change_password } });
   });
 
 // Règles communes à la création et à la modification d'un compte
@@ -41,7 +68,7 @@ const hopitalValide = () =>
 
 // Création de comptes : réservée à l'administrateur
 router.post('/utilisateurs', authenticate, requireRole('administrateur'),
-  body('nom').notEmpty(), body('email').isEmail(), body('password').isLength({ min: 8 }),
+  body('nom').notEmpty(), body('email').isEmail(), motDePasseFort('password'),
   roleValide(),
   hopitalValide(),
   validate,
@@ -89,13 +116,14 @@ router.patch('/utilisateurs/:id', authenticate, requireRole('administrateur'),
 
 router.get('/me', authenticate, async (req, res) => {
   const [rows] = await db.query(
-    `SELECT u.id, u.nom, u.email, u.role, u.hopital_id,
+    `SELECT u.id, u.nom, u.email, u.role, u.hopital_id,u.must_change_password,
             h.nom AS hopital_nom, h.ville AS hopital_ville
      FROM utilisateurs u LEFT JOIN hopitaux h ON h.id = u.hopital_id
      WHERE u.id = ?`, [req.user.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Utilisateur introuvable' });
   res.json(rows[0]);
 });
+
 router.patch('/utilisateurs/:id/statut', authenticate, requireRole('administrateur'),
   body('statut').isIn(['actif', 'inactif']), validate,
   async (req, res) => {
@@ -106,7 +134,8 @@ router.patch('/utilisateurs/:id/statut', authenticate, requireRole('administrate
     if (!r.affectedRows) return res.status(404).json({ error: 'Utilisateur introuvable' });
     res.json({ ok: true });
   });
-  // Modifier ses propres informations (nom, email) : tout utilisateur connecté
+
+// Modifier ses propres informations (nom, email) : tout utilisateur connecté
 router.patch('/me', authenticate,
   body('nom').trim().notEmpty().withMessage('Le nom est obligatoire')
     .isLength({ max: 100 }).withMessage('Nom trop long'),
@@ -131,8 +160,7 @@ router.patch('/me', authenticate,
 // Changer son mot de passe (l'ancien est exigé)
 router.patch('/me/password', authenticate,
   body('ancien_password').notEmpty().withMessage('Ancien mot de passe requis'),
-  body('nouveau_password').isLength({ min: 8, max: 72 })
-    .withMessage('Le nouveau mot de passe doit contenir entre 8 et 72 caractères'),
+  motDePasseFort('nouveau_password'),
   validate,
   async (req, res) => {
     const { ancien_password, nouveau_password } = req.body;
@@ -147,9 +175,11 @@ router.patch('/me/password', authenticate,
       return res.status(400).json({ error: 'Le nouveau mot de passe doit être différent' });
 
     const hash = await bcrypt.hash(nouveau_password, 10);
-    await db.query('UPDATE utilisateurs SET password_hash = ? WHERE id = ?',
-      [hash, req.user.id]);
+   await db.query('UPDATE utilisateurs SET password_hash = ?, must_change_password = 0 WHERE id = ?',
+  [hash, req.user.id]);
+
+  
     res.json({ ok: true });
   });
-module.exports = router;
 
+module.exports = router;

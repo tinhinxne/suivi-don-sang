@@ -18,12 +18,26 @@ async function authenticate(req, res, next) {
 
   try {
     const [rows] = await db.query(
-      'SELECT id, role, statut, hopital_id FROM utilisateurs WHERE id = ?', [payload.id]);
+      'SELECT id, role, statut, hopital_id, must_change_password FROM utilisateurs WHERE id = ?',
+      [payload.id]);
     const u = rows[0];
     // 401 (et non 403) : le front déconnecte l'utilisateur sur toute réponse 401
     if (!u || u.statut !== 'actif')
       return res.status(401).json({ error: 'Compte désactivé ou introuvable' });
     req.user = { id: u.id, role: u.role, hopital_id: u.hopital_id };
+
+    // Mot de passe provisoire : seules ces 2 routes sont autorisées
+    if (u.must_change_password) {
+      const url = req.originalUrl.split('?')[0];
+      const autorise =
+        (req.method === 'GET' && url === '/api/auth/me') ||
+        (req.method === 'PATCH' && url === '/api/auth/me/password');
+      if (!autorise)
+        return res.status(403).json({
+          error: 'Vous devez changer votre mot de passe avant de continuer',
+          code: 'PASSWORD_CHANGE_REQUIRED',
+        });
+    }
     next();
   } catch (e) {
     next(e);
