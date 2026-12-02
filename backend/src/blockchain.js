@@ -18,6 +18,17 @@ function estCompatible(donneur, receveur) {
 const adresse = process.env.CONTRACT_ADDRESS || contrat.address;
 const enabled = () => Boolean(adresse && process.env.BLOCKCHAIN_PRIVATE_KEY);
 
+
+
+// Sans blockchain configurée, le système refuse de démarrer :
+// il ne doit jamais enregistrer des dons hors du registre.
+if (!enabled() || !process.env.BLOCKCHAIN_RPC_URL) {
+  throw new Error(
+    'Blockchain non configurée : vérifiez CONTRACT_ADDRESS, BLOCKCHAIN_PRIVATE_KEY et BLOCKCHAIN_RPC_URL dans le .env');
+}
+
+
+
 let contract;
 function getContract() {
   if (!contract) {
@@ -67,11 +78,10 @@ async function historique(chainId) {
   } catch (e) {
     // Don inexistant sur la chaîne : ce n'est pas une panne
     if (/Don introuvable/.test(e.reason || e.shortMessage || e.message)) {
-      return { actif: true, etat: null, etapes: [] };
+      return { actif: true, etat: null, etapes: [], corrections: [] };
     }
     throw e; // vraie panne (nœud éteint...) : on laisse remonter
   }
-
   // Les événements donnent le hash de transaction et le bloc de chaque étape.
   // Ils sont dans le même ordre que l'historique du contrat.
   const logs = [
@@ -79,9 +89,29 @@ async function historique(chainId) {
     ...(await c.queryFilter(c.filters.StatutChange(chainId))),
   ].sort((a, b) => a.blockNumber - b.blockNumber || a.index - b.index);
 
+
+
+
+  // Corrections de groupe : événement GroupeCorrige (pas dans l'historique du contrat)
+  const corrections = (await c.queryFilter(c.filters.GroupeCorrige(chainId))).map((l) => ({
+    statut: 'groupe_corrige',
+    ancien: GROUPES[Number(l.args.ancien)],
+    nouveau: GROUPES[Number(l.args.nouveau)],
+    motif: l.args.motif,
+    acteur: l.args.par,
+    date: Number(l.args.date),
+    hash: l.transactionHash,
+    bloc: l.blockNumber,
+  }));
+
   return {
     actif: true,
-    etat: { statut: STATUTS_DB[Number(don.statut)], groupe: GROUPES[Number(don.groupe)] },
+    etat: {
+      statut: STATUTS_DB[Number(don.statut)],
+      groupe: GROUPES[Number(don.groupe)],
+      donneur: don.donneurId,
+    },
+    corrections,
     etapes: etapes.map((e, i) => ({
       statut: STATUTS_DB[Number(e.statut)],
       acteur: e.par,

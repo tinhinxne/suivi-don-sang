@@ -43,6 +43,11 @@ export default function AgentStock() {
   const [loadError, setLoadError] = useState('')
   const [actionError, setActionError] = useState('')
   const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState([]) // poches qui viennent d'être mises en stock
+
+
+
+
   const [reload, setReload] = useState(0) // +1 = recharger la page
 
   useEffect(() => {
@@ -63,15 +68,27 @@ export default function AgentStock() {
       .finally(() => setLoading(false))
   }, [reload])
 
+
+
+    // La confirmation disparaît toute seule après 6 secondes
+  useEffect(() => {
+    if (added.length === 0) return
+    const t = setTimeout(() => setAdded([]), 6000)
+    return () => clearTimeout(t)
+  }, [added])
+
   // Met en stock toutes les poches validées (base + blockchain), une par une
-  const handleAddToStock = async () => {
+   const handleAddToStock = async () => {
     setActionError('')
+    setAdded([])
     setAdding(true)
     let echecs = 0
     let message = ''
+    const reussies = []
     for (const p of pending) {
       try {
         await api(`/poches/${p.pocheId}/stocker`, { method: 'PATCH' })
+        reussies.push(p)
       } catch (e) {
         echecs += 1
         message = message || e.message
@@ -80,9 +97,12 @@ export default function AgentStock() {
     if (echecs > 0) {
       setActionError(`${echecs} poche(s) n'ont pas pu être ajoutées : ${message}`)
     }
+    setAdded(reussies)
     setAdding(false)
     setReload((n) => n + 1)
   }
+
+
 
   const visible =
     filter === 'all' ? poches : poches.filter((p) => p.status === filter)
@@ -117,6 +137,26 @@ export default function AgentStock() {
 
         {actionError && <div className={styles.empty}>{actionError}</div>}
 
+
+                {added.length > 0 && (
+          <div className={styles.banner}>
+            <Check size={15} strokeWidth={2} className={styles.bannerIcon} />
+            <div className={styles.bannerText}>
+              <div className={styles.bannerTitle}>
+                {added.length} poche(s) ajoutée(s) au stock
+              </div>
+              {added.slice(0, 5).map((p) => (
+                <div key={p.pocheId} className={styles.bannerSub}>
+                  {p.id} · {p.group}
+                </div>
+              ))}
+              {added.length > 5 && (
+                <div className={styles.bannerSub}>… et {added.length - 5} autre(s)</div>
+              )}
+            </div>
+          </div>
+        )}
+
         {pending.length > 0 && (
           <div className={styles.banner}>
             <Check size={15} strokeWidth={2} className={styles.bannerIcon} />
@@ -124,7 +164,20 @@ export default function AgentStock() {
               <div className={styles.bannerTitle}>
                 {pending.length} poche(s) acceptée(s) à ajouter au stock
               </div>
-              <div className={styles.bannerSub}>Analyse terminée.</div>
+              {/* <div className={styles.bannerSub}>Analyse terminée.</div> */}
+                            <div className={styles.bannerSub}>Analyse terminée.</div>
+              {pending.slice(0, 5).map((p) => (
+                <div key={p.pocheId} className={styles.bannerSub}>
+                  {p.id} · {p.group} · collectée le {p.date}
+                </div>
+              ))}
+              {pending.length > 5 && (
+                <div className={styles.bannerSub}>
+                  … et {pending.length - 5} autre(s)
+                </div>
+              )}
+
+
             </div>
             <button
               className={styles.bannerBtn}

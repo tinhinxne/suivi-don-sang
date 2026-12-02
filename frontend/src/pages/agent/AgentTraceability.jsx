@@ -36,22 +36,47 @@ const dateHeure = (sec) =>
     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
   })
 
-// Réponse de GET /poches/:id/blockchain -> objet utilisé par la page
 function versRecord(r) {
+  const etapes = (r.blockchain.etapes || []).map((e) => ({
+    date: e.date,
+    type: ETAPE_LABEL[e.statut],
+    rejected: e.statut === 'rejete',
+    agent: e.agent || 'Agent du centre',
+    detail: e.detail,
+    address: shortAddr(e.acteur),
+    hash: e.hash,
+    block: e.bloc,
+    
+  }))
+
+  const corrections = (r.blockchain.corrections || []).map((c) => ({
+    date: c.date,
+    type: `Groupe sanguin corrigé : ${c.ancien} → ${c.nouveau}`,
+    rejected: false,
+    agent: 'Agent du centre',
+    detail: `Motif : ${c.motif}`,
+    address: shortAddr(c.acteur),
+    hash: c.hash,
+    block: c.bloc,
+  }))
+
   return {
     id: `POCHE-${String(r.date_collecte).slice(0, 4)}-${pad(r.id_poche)}`,
     group: r.groupe_sanguin,
+
+
+    chainId: r.chain_id,
+
+
     statut: r.statut_base,
-    events: (r.blockchain.etapes || []).map((e) => ({
-     type: ETAPE_LABEL[e.statut],
-      rejected: e.statut === 'rejete',
-     agent: e.agent || 'Agent du centre',
-      detail: e.detail,
-      address: shortAddr(e.acteur),
-      date: dateHeure(e.date),
-      hash: e.hash,
-      block: e.bloc,
-    })),
+
+
+        nbCorrections: corrections.length,
+
+        
+    events: [...etapes, ...corrections]
+      .sort((a, b) => a.date - b.date)
+      .map((ev) => ({ ...ev, date: dateHeure(ev.date) })),
     warnings: r.avertissements,
   }
 }
@@ -66,20 +91,37 @@ export default function AgentTraceability() {
   const [copied, setCopied] = useState(null)
   const [showTech, setShowTech] = useState(false)
 
-  const handleSearch = async (e) => {
-    e.preventDefault()
+
+
+    const [fGroupe, setFGroupe] = useState('')
+  const [fEtat, setFEtat] = useState('')
+  const [fDate, setFDate] = useState('')
+  const [resultats, setResultats] = useState(null) // null = pas encore filtré
+
+  const filtrer = async () => {
+    setError('')
+    try {
+      const params = []
+      if (fEtat) params.push(`statut=${fEtat}`)
+      if (fGroupe) params.push(`groupe=${encodeURIComponent(fGroupe)}`)
+      const rows = await api(`/poches${params.length ? '?' + params.join('&') : ''}`)
+      setResultats(
+        rows.filter(
+          (r) =>
+            r.chain_id && // seules les poches enregistrées sur la blockchain sont vérifiables
+            (!fDate || String(r.date_collecte).slice(0, 10) === fDate)
+        )
+      )
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+    const chargerPoche = async (num) => {
     setRecord(null)
     setNotFound(false)
     setError('')
     setIntegrity(null)
-
-    // « POCHE-2026-0055 » ou simplement « 55 » -> 55
-    const num = Number(query.trim().split('-').pop())
-    if (!Number.isInteger(num) || num < 1) {
-      setNotFound(true)
-      return
-    }
-
     setLoading(true)
     try {
       setRecord(versRecord(await api(`/poches/${num}/blockchain`)))
@@ -89,6 +131,20 @@ export default function AgentTraceability() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleSearch = (e) => {
+    e.preventDefault()
+    // « POCHE-2026-0055 » ou simplement « 55 » -> 55
+    const num = Number(query.trim().split('-').pop())
+    if (!Number.isInteger(num) || num < 1) {
+      setRecord(null)
+      setError('')
+      setIntegrity(null)
+      setNotFound(true)
+      return
+    }
+    chargerPoche(num)
   }
 
   // La comparaison base / blockchain est faite par le backend
@@ -137,6 +193,76 @@ export default function AgentTraceability() {
           </form>
         </section>
 
+          <section className={styles.filterCard}>
+          <div className={styles.eyebrow}>Ou filtrer les poches</div>
+
+          <div className={styles.filters}>
+            <select
+              className={styles.filterField}
+              value={fGroupe}
+              onChange={(e) => setFGroupe(e.target.value)}
+              aria-label="Groupe sanguin"
+            >
+              <option value="">Tous les groupes</option>
+              {['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-'].map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+
+            <select
+              className={styles.filterField}
+              value={fEtat}
+              onChange={(e) => setFEtat(e.target.value)}
+              aria-label="État"
+            >
+              <option value="">Tous les états</option>
+              {Object.entries(STATUT_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+
+            <input
+              className={styles.filterField}
+              type="date"
+              value={fDate}
+              onChange={(e) => setFDate(e.target.value)}
+              aria-label="Date de collecte"
+            />
+
+            <button type="button" className={styles.filterBtn} onClick={filtrer}>
+              Filtrer
+            </button>
+          </div>
+
+          {resultats && resultats.length === 0 && (
+            <p className={styles.recordSub}>Aucune poche ne correspond.</p>
+          )}
+
+          {resultats && resultats.length > 0 && (
+            <div className={styles.resultList}>
+              {resultats.slice(0, 10).map((r) => (
+                <button
+                  key={r.id_poche}
+                  type="button"
+                  className={styles.resultItem}
+                  onClick={() => { setQuery(String(r.id_poche)); chargerPoche(r.id_poche) }}
+                >
+                  POCHE-{String(r.date_collecte).slice(0, 4)}-{pad(r.id_poche)} · {r.groupe_sanguin} · {STATUT_LABEL[r.statut]} · {new Date(r.date_collecte).toLocaleDateString('fr-FR')}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {resultats && resultats.length > 10 && (
+            <p className={styles.recordSub}>
+              10 premières poches affichées sur {resultats.length} : affine les filtres.
+            </p>
+          )}
+        </section>
+
+
+
+
         {loading && <div className={styles.notFound}>Recherche en cours…</div>}
         {error && <div className={styles.notFound}>{error}</div>}
         {notFound && (
@@ -163,6 +289,13 @@ export default function AgentTraceability() {
                   <p className={styles.recordSub}>
                     Groupe {record.group} · {STATUT_LABEL[record.statut]}
                   </p>
+
+                  
+                {showTech && record.chainId && (
+                    <p className={styles.recordSub}>
+                      N° sur la blockchain : {record.chainId}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -255,11 +388,18 @@ export default function AgentTraceability() {
                 Vérifier l'intégrité
               </button>
 
-              {integrity === 'ok' && (
+
+                   {integrity === 'ok' && (
                 <p className={`${styles.result} ${styles.resultOk}`}>
                   La base et la blockchain concordent.
+                  {record.nbCorrections > 0 &&
+                    ` Le groupe sanguin a fait l'objet de ${record.nbCorrections} correction(s) autorisée(s), visible(s) dans l'historique.`}
                 </p>
               )}
+
+
+
+              
               {integrity === 'broken' && (
                 <p className={`${styles.result} ${styles.resultBroken}`}>
                   Incohérence détectée : voir l'avertissement au-dessus de l'historique.
