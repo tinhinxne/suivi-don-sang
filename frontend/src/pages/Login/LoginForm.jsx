@@ -94,7 +94,8 @@ export default function LoginForm() {
         storage.removeItem('token')
         storage.removeItem('user')
     }
-  } catch {
+  } catch (err) {
+    console.error('Erreur login :', err)
     setError('Serveur injoignable')
   } finally {
     setLoading(false)
