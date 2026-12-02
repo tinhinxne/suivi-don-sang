@@ -47,6 +47,7 @@ export default function AgentDonations() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showModal, setShowModal] = useState(false)
+    const [recherche, setRecherche] = useState('')
 
 
     const [reload, setReload] = useState(0) // +1 = recharger la liste
@@ -74,6 +75,15 @@ export default function AgentDonations() {
         setReload((n) => n + 1)
   }
 
+
+    // Sans accents ni majuscules : « amina » trouve « Amîna »
+  const norm = (s) =>
+    String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const q = norm(recherche.trim())
+  const visibles = donations.filter(
+    (d) => !q || norm(`${d.id} ${d.donor} ${d.donorCode}`).includes(q)
+  )
+
   return (
     <>
       <PageHeader
@@ -98,6 +108,22 @@ export default function AgentDonations() {
           </Button>
         </div>
 
+                {donations.length > 0 && (
+          <input
+            className={styles.searchField}
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            placeholder="Rechercher un donneur ou un n° de poche"
+            aria-label="Rechercher un don"
+          />
+        )}
+        {donations.length > 0 && visibles.length === 0 && (
+          <p className={styles.sub}>Aucun don ne correspond à « {recherche.trim()} ».</p>
+        )}
+
+
+
+
         {loading && <p className={styles.sub}>Chargement…</p>}
         {error && <p className={styles.sub}>{error}</p>}
         {!loading && !error && donations.length === 0 && (
@@ -116,7 +142,7 @@ export default function AgentDonations() {
               <span />
             </div>
 
-            {donations.map((d) => (
+           {visibles.map((d) => (
               <button
                 key={d.pocheId}
                 type="button"

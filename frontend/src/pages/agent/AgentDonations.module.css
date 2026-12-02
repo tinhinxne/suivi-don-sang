@@ -97,3 +97,22 @@
 .chevron {
   color: var(--ink);
 }
+
+
+
+.searchField {
+  width: 100%;
+  max-width: 380px;
+  padding: 9px 12px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.searchField:focus {
+  outline: none;
+  border-color: var(--burgundy-600);
+}

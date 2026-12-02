@@ -73,7 +73,7 @@ const LIBELLE = Object.fromEntries(bc.STATUTS_DB.map((s, i) => [s, bc.STATUTS[i]
 router.get('/:id/blockchain', async (req, res) => {
   const [p] = await db.query(
       `SELECT p.id_poche, p.chain_id, p.groupe_sanguin, p.statut, p.don_id, p.distribution_id,
-          d.date_collecte
+          d.date_collecte,d.donneur_id
      FROM poches p JOIN dons d ON d.id_don = p.don_id WHERE p.id_poche = ?`, [req.params.id]);
   if (!p[0]) return res.status(404).json({ error: 'Poche introuvable' });
   const poche = p[0];
@@ -106,6 +106,13 @@ router.get('/:id/blockchain', async (req, res) => {
         avertissements.push(
           `Le groupe sanguin ne correspond pas : base « ${poche.groupe_sanguin} », blockchain « ${blockchain.etat.groupe} ».`);
       }
+
+      // ← COLLE TON BLOC ICI, juste après la vérification du groupe
+      if (blockchain.etat.donneur !== bc.donneurId(poche.donneur_id)) {
+        avertissements.push(
+          "Le donneur ne correspond pas : le donneur enregistré en base n'est pas celui inscrit sur la blockchain.");
+      }
+
     }
   }
 

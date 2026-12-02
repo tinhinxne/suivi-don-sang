@@ -93,3 +93,35 @@
 .action:hover {
   background: var(--field);
 }
+
+
+/* Barre de filtres */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.search,
+.select,
+.dateInput {
+  padding: 9px 12px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.search {
+  flex: 1 1 240px;
+}
+
+.search:focus,
+.select:focus,
+.dateInput:focus {
+  outline: none;
+  border-color: var(--muted);
+}

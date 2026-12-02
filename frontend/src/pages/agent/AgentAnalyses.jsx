@@ -16,6 +16,8 @@ function versPoche(r) {
   return {
     id: `POCHE-${jour.slice(0, 4)}-${pad(r.id_poche)}`,
     pocheId: r.id_poche,
+    donneur: r.donneur,
+      jour,
     group: r.groupe_sanguin,
     date: formatDate(jour),
     place: r.lieu,
@@ -30,6 +32,9 @@ export default function AgentAnalyses() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0) // +1 = recharger la liste
+    const [recherche, setRecherche] = useState('')
+  const [etat, setEtat] = useState('tous') // 'tous' | 'enregistre' | 'en_analyse'
+  const [dateFiltre, setDateFiltre] = useState('')
 
   useEffect(() => {
     api('/poches?statut=enregistre,en_analyse')
@@ -81,6 +86,17 @@ export default function AgentAnalyses() {
     }
     setGroupSel(null)
   }
+  
+
+
+
+    const q = recherche.trim().toLowerCase()
+  const visibles = poches.filter((p) => {
+    if (etat !== 'tous' && p.statut !== etat) return false
+    if (dateFiltre && p.jour !== dateFiltre) return false
+    if (q && !`${p.id} ${p.donneur}`.toLowerCase().includes(q)) return false
+    return true
+  })
 
   return (
     <>
@@ -107,19 +123,71 @@ export default function AgentAnalyses() {
           <p className={styles.noticeText}>Aucune poche à analyser.</p>
         )}
 
+
+
+                {poches.length > 0 && (
+          <div className={styles.filters}>
+            <input
+              className={styles.search}
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Rechercher un donneur ou un n° de poche"
+              aria-label="Rechercher"
+            />
+            <select
+              className={styles.select}
+              value={etat}
+              onChange={(e) => setEtat(e.target.value)}
+              aria-label="Filtrer par état"
+            >
+              <option value="tous">Tous les états</option>
+              <option value="enregistre">À démarrer</option>
+              <option value="en_analyse">En cours d'analyse</option>
+            </select>
+            <input
+              className={styles.dateInput}
+              type="date"
+              value={dateFiltre}
+              onChange={(e) => setDateFiltre(e.target.value)}
+              aria-label="Date de collecte"
+            />
+            {(recherche || etat !== 'tous' || dateFiltre) && (
+              <button
+                className={styles.action}
+                onClick={() => { setRecherche(''); setEtat('tous'); setDateFiltre('') }}
+              >
+                Effacer les filtres
+              </button>
+            )}
+          </div>
+        )}
+        
+
+        {poches.length > 0 && visibles.length === 0 && (
+          <p className={styles.noticeText}>Aucune poche ne correspond à ces filtres.</p>
+        )}
+
+
         {poches.length > 0 && (
           <div className={styles.table}>
             <div className={`${styles.row} ${styles.head}`}>
-              <span>Poche</span>
+              {/* <span>Poche</span> */}
+              <span>Poche / Donneur</span>
               <span>Groupe</span>
               <span>Date</span>
               <span>Lieu</span>
               <span>Action</span>
             </div>
 
-            {poches.map((p) => (
+            {visibles.map((p) => (
               <div key={p.pocheId} className={styles.row}>
-                <span className={styles.id}>{p.id}</span>
+                {/* <span className={styles.id}>{p.id}</span> */}
+                                <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span className={styles.id}>{p.id}</span>
+                  <span className={styles.cell}>{p.donneur}</span>
+                </span>
+
+                
                 <span>
                   <BloodTag group={p.group} />
                 </span>
