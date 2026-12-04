@@ -7,13 +7,29 @@ import HospitalField from './HospitalField'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+
+// Mot de passe temporaire aléatoire : 12 caractères, avec majuscule, chiffre et symbole
+function genererMotDePasse() {
+  const maj = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const min = 'abcdefghijkmnpqrstuvwxyz'
+  const chi = '23456789'
+  const sym = '!@#$%&*?'
+  const tous = maj + min + chi + sym
+  const tirer = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length]
+  return [tirer(maj), tirer(chi), tirer(sym), ...Array.from({ length: 9 }, () => tirer(tous))].join('')
+}
+
+
+
+
 // Sans « account » : création d'un compte. Avec « account » : modification.
 export default function CreateAccountModal({ roles, account, onClose, onSave }) {
   const editing = Boolean(account)
   const [form, setForm] = useState({
     name: account?.name ?? '',
     email: account?.email ?? '',
-    password: 'Qatra@2026',
+    // password: 'Qatra@2026',
+        password: genererMotDePasse(),
     role: account?.role ?? 'medecin',
     hospitalId: account?.hospitalId ? String(account.hospitalId) : '',
   })
@@ -35,6 +51,8 @@ export default function CreateAccountModal({ roles, account, onClose, onSave }) 
     const next = {}
     if (!form.name.trim()) next.name = 'Saisissez le nom complet.'
     if (!EMAIL_RE.test(form.email.trim())) next.email = 'Saisissez une adresse e-mail valide.'
+    // if (!editing && form.password.length < 8) next.password = '8 caractères minimum.'
+
     if (!editing && form.password.length < 8) next.password = '8 caractères minimum.'
     if (isDoctor && addingHospital) {
       alert('Cliquez sur « Ajouter l’hôpital » ou revenez à la liste.')
@@ -79,7 +97,7 @@ export default function CreateAccountModal({ roles, account, onClose, onSave }) 
         <Input
           label="Adresse e-mail"
           type="email"
-          placeholder="nom@bloodtrace.dz"
+          placeholder="nom@qatra.dz"
           value={form.email}
           onChange={set('email')}
           error={errors.email}
@@ -123,3 +141,6 @@ export default function CreateAccountModal({ roles, account, onClose, onSave }) 
     </Modal>
   )
 }
+
+
+

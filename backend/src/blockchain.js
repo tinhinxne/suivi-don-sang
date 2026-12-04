@@ -123,8 +123,16 @@ async function historique(chainId) {
 }
 
 
+// Cette adresse a-t-elle le rôle d'agent dans le contrat ?
+async function estAgent(adresse) {
+  if (!enabled()) return false;
+  const c = getContract();
+  return c.hasRole(await c.AGENT_ROLE(), adresse);
+}
+
+
 module.exports = {
-  enabled, send, historique, estCompatible, groupeIndex,
+  enabled,estAgent, send, historique, estCompatible, groupeIndex,
   donneurId, medecinId, demandeRef, motifHash, hashAnalyse,
   GROUPES, STATUTS, STATUTS_DB,
 };

@@ -6,6 +6,10 @@ const db = require('../db');
 const validate = require('../middleware/validate');
 const { authenticate, requireRole } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
+const { ethers } = require('ethers');
+
+
+const bc = require('../blockchain');
 
 const limiteConnexion = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -116,7 +120,11 @@ router.patch('/utilisateurs/:id', authenticate, requireRole('administrateur'),
 
 router.get('/me', authenticate, async (req, res) => {
   const [rows] = await db.query(
-    `SELECT u.id, u.nom, u.email, u.role, u.hopital_id,u.must_change_password,
+    `SELECT u.id, u.nom, u.email, u.role, u.hopital_id,u.adresse_blockchain,
+    
+    
+    
+    u.must_change_password,
             h.nom AS hopital_nom, h.ville AS hopital_ville
      FROM utilisateurs u LEFT JOIN hopitaux h ON h.id = u.hopital_id
      WHERE u.id = ?`, [req.user.id]);
@@ -181,5 +189,66 @@ router.patch('/me/password', authenticate,
   
     res.json({ ok: true });
   });
+
+  
+
+
+  // Parmi les adresses proposées par MetaMask, renvoie la première qui est libre
+// (pas encore liée à un compte) et qui a le rôle d'agent dans le contrat.
+router.post('/me/wallet/libre', authenticate,
+  body('adresses').isArray({ min: 1, max: 30 }),
+  body('adresses.*').custom((v) => ethers.isAddress(v)),
+  validate,
+  async (req, res) => {
+    const adresses = req.body.adresses.map((a) => a.toLowerCase());
+    const [pris] = await db.query(
+      'SELECT adresse_blockchain FROM utilisateurs WHERE adresse_blockchain IN (?)', [adresses]);
+    const prises = new Set(pris.map((r) => r.adresse_blockchain));
+    for (const a of adresses) {
+      if (prises.has(a)) continue;
+      if (await bc.estAgent(a)) return res.json({ adresse: a });
+    }
+    res.status(404).json({
+      error: "Aucun compte MetaMask disponible : tous sont déjà attribués ou n'ont pas le rôle d'agent",
+    });
+  });
+  
+
+
+// Lier une adresse blockchain (MetaMask) à son propre compte.
+// La signature prouve que la personne possède bien la clé de cette adresse.
+router.post('/me/wallet', authenticate,
+  body('address').custom((v) => ethers.isAddress(v)).withMessage('Adresse invalide'),
+  body('signature').isString().notEmpty(),
+  validate,
+  async (req, res) => {
+    const address = req.body.address.toLowerCase();
+    const message = `Qatra - lier le compte ${req.user.id} a l'adresse ${address}`;
+
+    let signataire;
+    try {
+      signataire = ethers.verifyMessage(message, req.body.signature).toLowerCase();
+    } catch {
+      return res.status(400).json({ error: 'Signature invalide' });
+    }
+    if (signataire !== address)
+      return res.status(400).json({ error: "La signature ne correspond pas à l'adresse" });
+
+    try {
+      await db.query('UPDATE utilisateurs SET adresse_blockchain = ? WHERE id = ?',
+        [address, req.user.id]);
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY')
+        return res.status(409).json({ error: 'Cette adresse est déjà liée à un autre compte' });
+      throw e;
+    }
+    res.json({ ok: true, adresse: address });
+  });
+
+
+
+
+
+
 
 module.exports = router;

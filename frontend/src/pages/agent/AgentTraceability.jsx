@@ -170,6 +170,7 @@ export default function AgentTraceability() {
       />
 
       <div className={styles.content}>
+              
         {/* Recherche */}
         <section className={styles.searchCard}>
           <div>

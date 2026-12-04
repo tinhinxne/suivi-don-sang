@@ -155,6 +155,18 @@ router.patch('/:id/demarrer-analyse', requireRole('agent_centre'), async (req, r
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
 });
 
+
+
+
+
+
+
+
+
+
+
+
+
 // Résultat d'analyse : conforme -> valide, non conforme -> rejete (base + blockchain)
 // L'analyse doit avoir été démarrée avant.
 router.post('/:id/analyses', requireRole('agent_centre'),

@@ -4,6 +4,9 @@ import goutte from '../../assets/icons/goutte.svg'
 import styles from './Layout.module.css'
 import { clearSession } from '../../services/api'
 
+
+import LinkWalletPrompt from '../ui/LinkWalletPrompt'
+
 export default function Sidebar({ nav, user }) {
   const navigate = useNavigate()
 
@@ -46,6 +49,7 @@ export default function Sidebar({ nav, user }) {
           Se déconnecter
         </button>
       </div>
+      <LinkWalletPrompt />
     </aside>
   )
 }

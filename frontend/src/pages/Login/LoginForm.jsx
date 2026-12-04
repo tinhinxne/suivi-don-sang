@@ -117,7 +117,7 @@ export default function LoginForm() {
         label="Adresse e-mail"
         type="email"
         name="email"
-        placeholder="utilisateur@bloodtrace.dz"
+        placeholder="utilisateur@qatra.com"
         autoComplete="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
